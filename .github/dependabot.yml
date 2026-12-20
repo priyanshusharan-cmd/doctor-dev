@@ -8,6 +8,13 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # execa 6+ is ESM-only; the backend compiles to CommonJS
+      - dependency-name: execa
+        update-types: ["version-update:semver-major"]
+      # Node types follow the oldest supported runtime (Node 22), not the newest release
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
