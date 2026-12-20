@@ -2,7 +2,7 @@
   "name": "doctor-dev",
   "version": "1.1.0",
   "private": true,
-  "description": "Doctor Dev \u2014 Find what will break before your developers do.",
+  "description": "Doctor Dev — Find what will break before your developers do.",
   "scripts": {
     "dev": "concurrently --names \"backend,frontend\" --prefix-colors \"cyan,magenta\" \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
     "build": "npm run build --prefix backend && npm run build --prefix frontend",
@@ -14,6 +14,6 @@
     "scan": "npm run scan --silent --prefix backend --"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^10.1.0"
   }
 }
