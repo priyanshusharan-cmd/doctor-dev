@@ -8,7 +8,7 @@
 <br>
 
 <a href="https://github.com/priyanshusharan-cmd/doctor-dev">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=20&duration=2800&pause=900&color=22D3EE&center=true&vCenter=true&width=760&lines=Scans+real+files+%E2%80%94+not+vibes.;Finds+untested+auth%2C+payments%2C+and+API+routes.;Catches+env%2C+Docker%2C+CI%2C+and+README+drift.;Scores+repository+health+from+A+to+F." alt="Scans real files — not vibes. Finds untested auth, payments, and API routes. Catches env, Docker, CI, and README drift. Scores repository health from A to F.">
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=20&duration=2800&pause=900&color=22D3EE&center=true&vCenter=true&width=760&lines=Scans+real+files+%E2%80%94+not+vibes.;Finds+untested+auth%2C+payments%2C+and+API+routes.;Ranks+untested+code+by+how+often+it+changes.;Catches+env%2C+Docker%2C+CI%2C+and+dependency+drift.;Audits+GitHub+Actions+for+supply-chain+risks.;Scores+repository+health+from+A+to+F." alt="Scans real files — not vibes. Finds untested auth, payments, and API routes. Ranks untested code by how often it changes. Catches env, Docker, CI, and dependency drift. Audits GitHub Actions for supply-chain risks. Scores repository health from A to F.">
 </a>
 
 <br><br>
@@ -17,8 +17,8 @@
 [![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=061a23)](https://react.dev/)
 [![Express](https://img.shields.io/badge/Express-4-111827?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
 [![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
-[![Node](https://img.shields.io/badge/Node-18%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Tests](https://img.shields.io/badge/tests-57_passing-22c55e?style=for-the-badge&logo=vitest&logoColor=white)](#-quality-and-validation)
+[![Node](https://img.shields.io/badge/Node-22%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Tests](https://img.shields.io/badge/tests-118_passing-22c55e?style=for-the-badge&logo=vitest&logoColor=white)](#-quality-and-validation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)](LICENSE)
 
 **A repository health scanner that finds missing test coverage, configuration drift, unsafe runtime assumptions, and release risks — before they become expensive failures.**
@@ -29,6 +29,7 @@ Static analysis, not guesswork · Every point of the score explained · Calibrat
 <kbd>[📸 Tour](#-product-tour)</kbd>&nbsp;
 <kbd>[🏗️ Architecture](#-architecture)</kbd>&nbsp;
 <kbd>[⚡ Quick start](#-quick-start)</kbd>&nbsp;
+<kbd>[🤖 CI](#-run-it-in-ci)</kbd>&nbsp;
 <kbd>[📐 Scoring](#-how-the-score-works)</kbd>&nbsp;
 <kbd>[🔐 Security](#-security-model)</kbd>&nbsp;
 <kbd>[🎤 Deck](#-presentation)</kbd>
@@ -45,6 +46,8 @@ Static analysis, not guesswork · Every point of the score explained · Calibrat
 <div align="center">
 
 https://github.com/user-attachments/assets/0f762bcb-6212-45c9-b160-565cfe1926e8
+
+<sub>Recorded with version 1.0, before the neo-brutalist redesign and the 1.1 checks — see the <a href="#-product-tour">product tour</a> for the current interface.</sub>
 
 </div>
 
@@ -78,7 +81,7 @@ Modern repositories rarely fail because of one obvious syntax error. They fail *
 Each file can look correct while the repository as a whole is inconsistent. **Doctor Dev connects those signals:**
 
 <div align="center">
-<img src="docs/assets/scanner.svg" alt="Animated scan: Doctor Dev flags an untested payment function, an auth route without 401/403 tests, a Docker port mismatch, and an undocumented secret — each with a source and confidence score." width="100%">
+<img src="docs/screenshots/06-quickfix.png" alt="A Doctor Dev finding: a script injection in a GitHub Actions workflow, with the explanation, the recommended fix, a copy-paste quick fix, and the evidence line." width="100%">
 </div>
 
 Point it at a local directory or a public GitHub repository and it produces:
@@ -89,57 +92,71 @@ Point it at a local directory or a public GitHub repository and it produces:
 | 2 | 🧪 **Test evidence** | which production files your tests actually load, traced through imports |
 | 3 | ⚙️ **Config consistency** | env vars, Docker, Compose, CI, ports, runtime, README |
 | 4 | 🚨 **Prioritized findings** | severity *and* confidence, with the evidence behind each |
-| 5 | 📊 **Health score** | testing, configuration, and security scores, graded **A → F** |
-| 6 | 🧩 **Test skeletons** | starter tests for the highest-impact gaps, with correct imports |
-| 7 | 📋 **Reports** | downloadable Markdown and JSON |
+| 5 | 🔥 **Change hotspots** | the untested files that change most, from git history |
+| 6 | 📦 **Dependency health** | imports with no declared package, devDependencies used at runtime, missing lockfiles |
+| 7 | 🔗 **CI supply chain** | script injection, untrusted PR checkouts, unpinned actions, token permissions |
+| 8 | 🐛 **Known vulnerabilities** | exact lockfile versions matched against osv.dev (opt-in) |
+| 9 | 👥 **Team & history** | bus factor, files only one person knows, hidden change coupling |
+| 10 | 💊 **Quick fixes** | a copy-paste command, snippet, or file for every mechanical problem |
+| 11 | 📊 **Health score** | testing, configuration, and security scores, graded **A → F**, compared with the last scan |
+| 12 | 🧩 **Test skeletons** | starter tests for the highest-impact gaps, with correct imports |
+| 13 | 📋 **Reports** | Markdown, JSON, SARIF for code scanning, a README badge, and shareable report links |
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
 ## 📸 Product tour
 
-Select a view to expand it, then select the image to open it at full resolution.
+A neo-brutalist dashboard: paper-mint chart grid, ink borders, hard shadows, and one flat colour per meaning — red critical, orange high, yellow medium, green healthy, blue info and ConfigDoctor, violet TestPilot. The grade is stamped onto every report. Every view has a shareable URL (`?analysis=<id>&tab=testing`).
 
 <div align="center">
-<img src="submission/Doctor_Dev_Cover.png" alt="Doctor Dev — AI-powered software health checker" width="100%">
+<img src="docs/screenshots/01-landing.png" alt="Doctor Dev home: a repository input with options for test skeletons, running the test suite, and known vulnerabilities, a large headline, and an example report card stamped D." width="100%">
 </div>
 
-<details>
-<summary><strong>📸 01 · Landing and repository input</strong></summary>
+<details open>
+<summary><strong>📊 Overview — score, what changed since the last scan, and what to fix first</strong></summary>
 <br>
 
-[![Doctor Dev landing page and repository input](submission/screenshots/01-landing-and-repository-input.png)](submission/screenshots/01-landing-and-repository-input.png)
+[![Overview of doctor-dev scanning itself: grade B 85, since the last scan +4 with 7 findings fixed and none new, and metric tiles](docs/screenshots/02-overview.png)](docs/screenshots/02-overview.png)
 
 </details>
 
 <details>
-<summary><strong>📊 02 · Repository profile and health overview</strong></summary>
+<summary><strong>🔥 TestPilot — change hotspots and team history</strong></summary>
 <br>
 
-[![Doctor Dev repository profile and health overview](submission/screenshots/02-health-overview.png)](submission/screenshots/02-health-overview.png)
+[![Change hotspots table ranking files by commits, complexity, and test evidence, with a bus factor panel and change coupling](docs/screenshots/03-testpilot.png)](docs/screenshots/03-testpilot.png)
 
 </details>
 
 <details>
-<summary><strong>🧪 03 · TestPilot evidence and testing gaps</strong></summary>
+<summary><strong>⚙️ ConfigDoctor — dependencies, GitHub Actions, and every issue</strong></summary>
 <br>
 
-[![TestPilot coverage evidence, testing gaps, routes, and test files](submission/screenshots/03-testpilot-evidence.png)](submission/screenshots/03-testpilot-evidence.png)
+[![ConfigDoctor for the demo repository: issue counts, quick fixes, dependency and GitHub Actions panels, and filterable issues](docs/screenshots/04-configdoctor.png)](docs/screenshots/04-configdoctor.png)
 
 </details>
 
 <details>
-<summary><strong>⚙️ 04 · ConfigDoctor findings</strong></summary>
+<summary><strong>💊 A finding, opened — evidence and a copy-paste quick fix</strong></summary>
 <br>
 
-[![ConfigDoctor configuration issues, ports, and environment variables](submission/screenshots/04-configdoctor-findings.png)](submission/screenshots/04-configdoctor-findings.png)
+[![An expanded script-injection finding with its recommended fix and an Rx quick-fix block](docs/screenshots/06-quickfix.png)](docs/screenshots/06-quickfix.png)
 
 </details>
 
 <details>
-<summary><strong>📋 05 · Final health report and export actions</strong></summary>
+<summary><strong>📋 Report — exports, SARIF, badge, and a ready-made GitHub Actions workflow</strong></summary>
 <br>
 
-[![Doctor Dev final health report and export actions](submission/screenshots/05-final-health-report.png)](submission/screenshots/05-final-health-report.png)
+[![Report page with download buttons, a live README badge, a SARIF download, and a GitHub Actions workflow to copy](docs/screenshots/05-report.png)](docs/screenshots/05-report.png)
+
+</details>
+
+<details>
+<summary><strong>📱 On a phone</strong></summary>
+<br>
+
+<img src="docs/screenshots/07-mobile.png" alt="The overview on a 390px-wide phone screen" width="320">
 
 </details>
 
@@ -197,6 +214,22 @@ Doctor Dev treats the **repository as a connected system**, not a bag of unrelat
 </table>
 
 Together they answer one practical question: **what is most likely to break, why does Doctor Dev believe that, and what should the developer do next?**
+
+### 🆕 New in 1.1 — ideas borrowed from the best tools in the space
+
+| Check | Inspired by | What it catches |
+|---|---|---|
+| 🧮 **Complexity-weighted hotspots** | CodeScene's churn × complexity | Cyclomatic complexity for every JS/TS function; busy, complex, untested files rise to the top. |
+| 👥 **Bus factor & change coupling** | truck-factor research, [code-maat](https://github.com/adamtornhill/code-maat) | How many authors could leave before most files have no one who knows them; files that keep changing together although neither imports the other. |
+| 🎯 **Tests that do not run** | eslint-plugin-no-only-tests, Mocha `--forbid-only` | Committed `.only` (CI goes green while most of the suite is skipped) and skipped tests. |
+| 🐛 **Known vulnerabilities** | [osv-scanner](https://github.com/google/osv-scanner) | Opt-in: exact versions from package-lock, yarn.lock, pnpm-lock, pinned requirements, Cargo.lock, and go.sum matched against [osv.dev](https://osv.dev); development-only packages count one level lower. |
+| 🧾 **`.doctordev.json`** | knip.json, .eslintrc | Ignore folders (a demo, generated code), switch off categories, and set CI defaults. |
+| 🔁 **Baselines** | SonarQube "new code" | New and fixed findings since the last scan; `--baseline` + `--new-only` fail CI only on what a change introduced. |
+| 💊 **Quick fixes** | IDE quick fixes | The exact command, snippet, or file for mechanical problems: `npm install`, a `dependabot.yml` for the ecosystems present, `permissions:`, `USER node`, SHA lookups for actions. |
+| 🔥 **Change hotspots** | [CodeScene](https://codescene.com) and *Your Code as a Crime Scene* | Reads `git log` and ranks files by change frequency × importance × missing tests. Busy files with no tests are raised in severity and listed as **release risk**. Only counts are kept; author names are never stored. |
+| 📦 **Dependency health** | [knip](https://knip.dev), depcheck | Imports no `package.json` declares (they only work through hoisting), devDependencies imported by unbundled runtime code (crash after `npm ci --omit=dev`), runtime dependencies nothing uses, conflicting or missing lockfiles, and `npm ci` / `cache: npm` steps that will fail because no lockfile is committed. |
+| 🔗 **CI supply chain** | [OpenSSF Scorecard](https://scorecard.dev) | Script injection (`${{ github.event.issue.title }}` inside `run:`), `pull_request_target` workflows that check out PR code, `write-all` tokens, missing `permissions:`, third-party actions on moving branches or tags instead of commit SHAs, and no Dependabot/Renovate. |
+| 🤖 **Runs in CI** | RepoProof, devguard, Lighthouse CI | A CLI with `--fail-under` / `--fail-on` gates, SARIF 2.1.0 for GitHub code scanning, inline annotations and a job summary inside GitHub Actions, and an SVG or shields.io badge. |
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
@@ -265,14 +298,23 @@ flowchart TB
 backend/src/
 ├── routes/          Express route definitions
 ├── controllers/     Validation, rate limits, HTTP orchestration
-├── services/        Pipeline, GitHub ingestion, prioritization
+├── services/        Pipeline, config, comparison, GitHub ingestion, prioritization, SARIF/badge/Markdown export
 ├── analyzers/
 │   ├── languages/   JavaScript/TypeScript and Python adapters
 │   ├── repositoryAnalyzer.ts
 │   ├── codeAnalyzer.ts
 │   ├── configAnalyzer.ts
 │   ├── testPilot.ts
-│   └── configDoctor.ts
+│   ├── configDoctor.ts
+│   ├── dependencyAnalyzer.ts   Undeclared, dev-only, and unused packages
+│   ├── lockfileAnalyzer.ts     Missing, conflicting, and required lockfiles
+│   ├── workflowSecurity.ts     GitHub Actions supply-chain checks
+│   ├── gitHistory.ts           Change hotspots from git log
+│   ├── teamHistory.ts          Bus factor and change coupling
+│   ├── complexity.ts           Cyclomatic complexity
+│   ├── testHygiene.ts          Committed .only and skipped tests
+│   └── vulnerabilities.ts      Lockfile parsing and osv.dev lookups
+├── cli/             Terminal report, quality gates, GitHub annotations
 ├── runners/         Controlled test execution
 ├── models/          In-memory analysis store
 ├── types/           Shared domain model
@@ -296,9 +338,9 @@ There are no hardcoded base scores. Each dimension is computed from evidence, an
 
 | Dimension | Weight | How it is computed |
 |---|:-:|---|
-| 🧪 **Testing** | 45% | Share of production files with test evidence, weighted by importance (auth/payment code counts 3×). Direct imports earn full credit, indirect loads 65–85%, name/URL matches 60%. A parsed coverage report is blended in 60/40. Services lose up to 30 points for API routes no test calls. |
-| ⚙️ **Configuration** | 30% | Starts at 100. Each issue removes a share of what is left — critical 35%, high 18%, medium 8%, low 3% — scaled by confidence, so many small issues can never drive it to zero. |
-| 🔐 **Security** | 25% | The same model for security findings (committed secrets, hardcoded keys, root containers), plus up to 40% for untested authentication code and routes. |
+| 🧪 **Testing** | 45% | Share of production files with test evidence, weighted by importance (auth/payment code counts 3×). Direct imports earn full credit, indirect loads 65–85%, name/URL matches 60%. A parsed coverage report is blended in 60/40. Services lose up to 30 points for API routes no test calls, and committed `.only` or skipped tests are deducted the same way as config issues. |
+| ⚙️ **Configuration** | 30% | Starts at 100. Each issue (env, Docker, CI, docs, runtime, **dependencies**) removes a share of what is left — critical 35%, high 18%, medium 8%, low 3% — scaled by confidence, so many small issues can never drive it to zero. |
+| 🔐 **Security** | 25% | The same model for security and **supply-chain** findings (committed secrets, hardcoded keys, root containers, script injection, unpinned actions, known vulnerabilities), plus up to 40% for untested authentication code and routes. |
 
 **Grades:** A ≥ 90 · B ≥ 80 · C ≥ 70 · D ≥ 60 · F < 60.
 
@@ -306,21 +348,24 @@ There are no hardcoded base scores. Each dimension is computed from evidence, an
 <summary><strong>📊 Calibration on real repositories</strong></summary>
 <br>
 
-Measured with `npm run eval --prefix backend -- <repo paths>` on shallow clones (October 2026). Well-tested projects score high, and projects with real gaps don't:
+Measured with `npm run eval --prefix backend -- <repo paths>` on shallow clones of each project's default branch (December 2026, Doctor Dev 1.1). Well-tested projects score high, and projects with real gaps don't:
 
 | Repository | Grade | Score | Why |
 |---|:-:|:-:|---|
-| sindresorhus/got · koajs/koa · vercel/ms | A | 97–100 | Every production file loaded by tests |
-| psf/requests · fastify · express · flask · ky · commander | A | 95–98 | Near-complete test evidence, clean config |
-| axios/axios | A | 93 | One helper file never loaded by a test |
-| colinhacks/zod | B | 87 | 31 of 157 files (mostly tooling packages) never loaded by a test |
+| expressjs/express · koajs/koa · fastify/fastify | A | 95–96 | Every production file loaded by tests, clean configuration |
+| colinhacks/zod | B | 85 | 33 of 157 files (mostly tooling packages) never loaded by a test; a script imports `puppeteer` without declaring it |
 | hagopj13/node-express-boilerplate | B | 85 | Compose file misses required secrets |
-| sahat/hackathon-starter | C | 73 | 65 of 101 API routes never called by a test |
-| gothinkster/node-express-realworld-example-app | D | 69 | Unit tests only: none of its 20 API routes is called by a test |
-| tiangolo/full-stack-fastapi-template | D | 64 | Backend tested; 84 of 119 files (mostly the React frontend) have no tests |
-| bradtraversy/proshop_mern | F | 43 | No tests at all |
+| sahat/hackathon-starter | C | 71 | Most API routes never called by a test; `zod` is required but not declared — it only resolves because langchain installs it |
+| gothinkster/node-express-realworld-example-app | D | 69 | Unit tests only: none of its API routes is called by a test |
+| bradtraversy/proshop_mern | F | 42 | No tests at all, yet three testing libraries ship as runtime dependencies |
 
-The included `demo-repository/` (deliberately broken) scores **C (72)**: 11 of 17 routes untested, CI on an unsupported Node version, Compose missing secrets, a port mismatch, and a root container.
+Measured with 1.0 in October 2026: sindresorhus/got, vercel/ms, psf/requests, flask, ky, and commander (A, 95–100), axios/axios (A, 93), and tiangolo/full-stack-fastapi-template (D, 64).
+
+Doctor Dev scores itself **B (85)** with `demo-repository/` ignored through `.doctordev.json`; its remaining deductions are dashboard pages that no test loads yet.
+
+The new 1.1 checks cost a well-kept repository at most a point or two (an unpinned third-party action is a low-severity finding), while the real problems they find — an undeclared runtime dependency, a lockfile-less `npm ci` — move the score.
+
+The included `demo-repository/` (deliberately broken) scores **D (63)**: 11 of 17 routes untested, CI on an unsupported Node version that also runs `npm ci` without a lockfile, an undeclared `morgan` import, an issue-title script injection in a workflow, a third-party action on a moving branch, Compose missing secrets, a port mismatch, and a root container.
 
 </details>
 
@@ -393,7 +438,7 @@ A coverage report whose percentage can't be parsed is scored on test evidence �
 
 ## ⚡ Quick start
 
-> **Prerequisites:** Node.js 18+ · npm 9+ · Git (for GitHub repository analysis)
+> **Prerequisites:** Node.js 22+ · npm 10+ · Git (for GitHub repositories and change history)
 
 ```bash
 git clone https://github.com/priyanshusharan-cmd/doctor-dev.git
@@ -451,6 +496,91 @@ Production runs as **one Node web service** serving both the dashboard and the A
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
+## 🤖 Run it in CI
+
+Doctor Dev also runs headless, so every pull request gets a health check.
+
+### From the terminal
+
+```bash
+npm run scan -- .                          # this folder
+npm run scan -- expressjs/express          # any public GitHub repository
+npm run scan -- . --fail-under 75 --sarif doctor-dev.sarif --badge doctor-dev-badge.svg
+```
+
+```text
+🩺 Doctor Dev 1.1.0  rideshare-api · Express · typescript · npm
+
+  Health  D · 63/100  needs attention
+  ██████████████████░░░░░░  Testing         76
+  ███████████░░░░░░░░░░░░░  Configuration   45
+  ██████████████░░░░░░░░░░  Security        60
+
+  Fix first
+  CRITICAL 2 critical testing gap(s) found
+  HIGH     2 dependency problem(s) can break installs or production
+  ...
+```
+
+| Option | Effect |
+|---|---|
+| `--fail-under <0-100>` | Exit 1 when the overall score is below the threshold |
+| `--fail-on <critical\|high\|medium\|low>` | Exit 1 on any finding at or above that severity |
+| `--sarif <file>` | SARIF 2.1.0 for GitHub code scanning |
+| `--json <file>` · `--markdown <file>` | Full result, or a short summary for PR comments |
+| `--badge <file.svg\|file.json>` | A README badge, as an image or a shields.io endpoint |
+| `--format <pretty\|json\|markdown\|sarif>` | What to print to stdout |
+| `--baseline <old.json>` · `--new-only` | Compare with an earlier `--json` result; gate only on new findings |
+| `--vulns` | Match lockfile versions against osv.dev (sends package names and versions) |
+
+### Repository config — `.doctordev.json`
+
+```json
+{
+  "ignore": ["demo-repository/**", "src/generated/**"],
+  "disable": ["supply_chain", "testing/partial_test"],
+  "failUnder": 75,
+  "failOn": "high",
+  "vulnerabilities": true
+}
+```
+
+`ignore` takes globs; `disable` takes categories (`dependencies`, `supply_chain`, `docker`, `tests`, …), `testing` for every testing gap, or `testing/<kind>`. Command-line flags win over the file. An invalid file is reported as a warning and ignored, never fatal.
+
+Exit codes: `0` passed · `1` a quality gate failed · `2` the scan could not run.
+
+### As a GitHub Action
+
+```yaml
+name: Doctor Dev
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  security-events: write   # upload findings to code scanning
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # full history for change hotspots
+      - uses: priyanshusharan-cmd/doctor-dev@main   # pin to a commit SHA once adopted
+        with:
+          fail-under: 70
+          vulnerabilities: true    # match lockfiles against osv.dev
+          sarif: doctor-dev.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: doctor-dev.sarif
+```
+
+Inside Actions, findings are annotated on the changed files, a summary is added to the job page, and `score` / `grade` are step outputs. The **Report** tab in the dashboard has the same workflow, a SARIF download, and a live badge.
+
+<img src="docs/assets/divider.svg" width="100%" alt="">
+
 ## 🎬 Demo scenario
 
 The included [`demo-repository/`](demo-repository/) is a **deliberately imperfect** TypeScript rideshare API. It makes Doctor Dev's value visible in a short demo without hardcoding any results.
@@ -469,11 +599,14 @@ The included [`demo-repository/`](demo-repository/) is a **deliberately imperfec
 </td>
 <td width="50%" valign="top">
 
-**⚙️ Planted configuration risks**
+**⚙️ Planted configuration and supply-chain risks**
 - Docker and application ports disagree
 - Docker Compose omits a required secret
 - CI's Node version conflicts with `engines`
-- CI does not run the test suite
+- CI does not run the test suite, and its `npm ci` has no lockfile
+- `morgan` is imported but never declared
+- A workflow echoes the issue title into a shell script
+- A third-party action follows a moving branch
 - README has a stale port and command
 
 </td>
@@ -516,6 +649,8 @@ Doctor Dev analyzes repositories that may not be trustworthy, so safety is a pro
 
 ### ⚙️ Processes
 - Clones are shallow, time-limited, non-interactive, isolated, and deleted afterwards.
+- Git history is read with `git log` only; author names are hashed on read and never stored — reports carry counts and dates.
+- The vulnerability check is off by default; when on, only package names and versions are sent to osv.dev.
 - Test execution is opt-in and local-only.
 - Only recognized direct test-runner commands are accepted, and they run **directly** — `pretest`/`posttest` hooks never execute.
 - Concurrent analyses are capped; stored results are bounded.
@@ -534,8 +669,9 @@ Doctor Dev analyzes repositories that may not be trustworthy, so safety is a pro
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/health` | Backend health and version |
-| `POST` | `/api/analyze` | Start an asynchronous analysis (`202`, or `429` when busy) |
+| `POST` | `/api/analyze` | Start an asynchronous analysis (`202`, or `429` when busy); body `{ repositoryPath, generateTests?, runTests?, checkVulnerabilities? }` |
 | `GET` | `/api/analysis/:analysisId` | Progress, error, or completed results |
+| `GET` | `/api/analysis/:analysisId/export/:format` | `sarif`, `markdown`, `badge.svg`, or `badge.json` (`409` until complete) |
 | `GET` | `/api/analyses` | Analyses held by the current server process |
 
 <details>
@@ -584,19 +720,25 @@ Completed responses include the profile, symbols, routes, tests, mappings, gaps,
 |---|---|---|
 | UI | React 18 + TypeScript | Strict component-based dashboard |
 | Tooling | Vite 6 | Fast development and optimized builds |
-| Styling | Tailwind CSS | Responsive utility-first design |
-| Icons · Charts | Lucide React · Recharts | Visual language and health visualization |
+| Styling | Tailwind CSS | Neo-brutalist design tokens: ink, paper, flat accents, hard shadows |
+| Type | Archivo · JetBrains Mono | Self-hosted variable fonts (SIL OFL) |
+| Icons | Lucide React | Visual language |
 | API | Express + TypeScript | Typed analysis endpoints |
 | Validation | Zod 4 | Runtime request validation |
 | AST | ts-morph | Structural JavaScript/TypeScript analysis |
 | Discovery | fast-glob | Repository file classification |
+| Workflows | yaml | GitHub Actions parsing for supply-chain checks |
+| Config | picomatch | `.doctordev.json` ignore globs |
+| Vulnerabilities | osv.dev API | Opt-in advisory lookups for locked versions |
+| Testing | Vitest · Testing Library | Backend, CLI, and dashboard tests |
 | Processes | execa | Argument-based Git and controlled test execution |
 
 ## ⌨️ Commands
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Start backend and frontend together |
+| `npm run dev` | Start backend (tsx watch) and frontend (Vite) together |
+| `npm run scan -- <path or owner/repo>` | Scan from the terminal (see [Run it in CI](#-run-it-in-ci)) |
 | `npm run build` | Compile the backend and build the frontend |
 | `npm run typecheck` | Strict TypeScript checks |
 | `npm test` | API tests, regression tests, and analyzer benchmarks |
@@ -605,11 +747,15 @@ Completed responses include the profile, symbols, routes, tests, mappings, gaps,
 
 ## 🧪 Quality and validation
 
-**57 automated checks** run on `npm test`:
+**118 automated checks** run on `npm test`:
 
 - **API tests** (vitest) — SPA serving, JSON errors, malformed bodies, dotfile protection, same-origin API.
 - **Engine tests** (vitest) — import extraction and resolution, word-level importance rules, score calibration (clean → A, untested → F, diminishing config penalties), full-pipeline grading, CI and env-var context, secret scanning without echoing values, docstring routes.
 - **Regression tests** (vitest) — GitHub URL parsing, clone isolation, credential stripping, test-runner output parsing, route false positives, generated-test imports, ConfigDoctor false positives.
+- **Dependency, workflow, and history tests** (vitest) — undeclared and dev-only imports, bundler and workspace exceptions, lockfile rules, script injection and pwn-request detection, action pinning, git churn ranking inside a larger repository, and git-ignored `.env` files.
+- **CLI and export tests** (vitest) — argument validation, quality gates, baselines, config defaults, SARIF structure, badges, GitHub annotations, job summaries, and the export API.
+- **History, hygiene, and vulnerability tests** (vitest) — cyclomatic complexity, bus factor, change coupling (bulk commits skipped), `.only`/skip detection outside strings and comments, every lockfile format, and OSV responses including an unreachable database.
+- **Dashboard tests** (Vitest + Testing Library) — switches and their accessible names, analyze options, quick-fix cards, hotspot tables, and the scan comparison.
 - **Analyzer benchmarks** — ecosystem and package-manager detection, env-var semantics, port filtering, Python discovery, coverage states, path traversal, and test-command injection.
 
 Score real repositories at any time:
@@ -648,10 +794,13 @@ doctor-dev/
 ├── backend/                  Express analysis API
 ├── demo-repository/          Deliberately imperfect rideshare API
 ├── docs/
-│   ├── assets/               Animated README artwork (SVG)
+│   ├── assets/               README artwork (SVG)
+│   ├── screenshots/          Product screenshots
 │   ├── architecture.md       Technical architecture
 │   └── benchmark.md          Benchmark notes
-├── submission/               Screenshots, logo, deck, and demo video
+├── submission/               Hackathon cover, logo, deck, and demo video (1.0)
+├── action.yml                GitHub Action
+├── .doctordev.json           Doctor Dev's config for scanning itself
 ├── AGENTS.md                 Engineering conventions
 ├── DOCTOR_DEV_STATUS.md      Phase tracking
 └── README.md                 You are here
@@ -668,18 +817,25 @@ doctor-dev/
 - [x] Public GitHub repository ingestion
 - [x] Controlled local test execution
 - [x] Markdown and JSON export
+- [x] SARIF export, CI quality gates, and a GitHub Action
+- [x] Pull-request annotations and job summaries
+- [x] Baselines: new versus fixed findings
+- [x] Change hotspots, bus factor, and change coupling
+- [x] Dependency, lockfile, and GitHub Actions supply-chain checks
+- [x] Known vulnerabilities via osv.dev
 - [ ] First-class Java, Go, Rust, C++, C#, PHP, and Ruby adapters
+- [ ] Python dependency checks (imports versus requirements)
 - [ ] Persistent analysis history
-- [ ] GitHub App and pull-request annotations
-- [ ] Organization policies and baselines
-- [ ] SARIF export and CI quality gates
+- [ ] GitHub App with organization policies
 
 ## ⚠️ Current limitations
 
 - Deep analysis is strongest for JavaScript/TypeScript, with an initial Python adapter. Other ecosystems are profiled without equivalent symbol-level analysis.
 - Evidence-based coverage is heuristic unless a supported coverage artifact exists.
 - Dynamic imports, generated routes, metaprogramming, and custom harnesses can reduce confidence.
-- Analysis history is in memory (latest 50) and resets with the backend.
+- Analysis history is in memory (latest 50) and resets with the backend, so badge and SARIF links from the dashboard are temporary — commit the CLI's `--badge` output instead.
+- Dependency checks cover JavaScript and TypeScript; complexity is measured for JS/TS functions only.
+- Change hotspots need git history: GitHub clones are shallow, so use a full local checkout (or `fetch-depth: 0` in CI) for them.
 - Public GitHub repositories are supported; private authentication is not implemented.
 - Local paths must be inside configured analysis roots.
 - Generated tests are starter skeletons and need developer review.
@@ -714,7 +870,7 @@ Doctor Dev is released under the [MIT License](LICENSE).
 
 ### 🩺 Doctor Dev
 
-**Find what will break before your developers do.**
+**Find what will break before your users do.**
 
 Built with care, repository evidence, and strict TypeScript.
 

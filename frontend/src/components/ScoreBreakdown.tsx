@@ -1,10 +1,13 @@
 import { FlaskConical, Settings2, ShieldCheck, Scale } from 'lucide-react';
 import type { HealthScore, ScoreDimension } from '../types';
+import InlineCode from './InlineCode';
+import { SectionHeading } from './ui';
+import { scoreFill } from '../lib/utils';
 
-const DIMENSIONS: { id: ScoreDimension; label: string; weight: string; icon: React.ReactNode; accent: string }[] = [
-  { id: 'testing',       label: 'Testing',       weight: '45%', icon: <FlaskConical className="w-3.5 h-3.5" />, accent: 'text-purple-400' },
-  { id: 'configuration', label: 'Configuration', weight: '30%', icon: <Settings2 className="w-3.5 h-3.5" />,    accent: 'text-cyan-400' },
-  { id: 'security',      label: 'Security',      weight: '25%', icon: <ShieldCheck className="w-3.5 h-3.5" />,  accent: 'text-green-400' },
+const DIMENSIONS: { id: ScoreDimension; label: string; weight: string; Icon: typeof Scale; tone: string }[] = [
+  { id: 'testing',       label: 'Testing',       weight: '45%', Icon: FlaskConical, tone: 'bg-pilot' },
+  { id: 'configuration', label: 'Configuration', weight: '30%', Icon: Settings2,    tone: 'bg-info' },
+  { id: 'security',      label: 'Security',      weight: '25%', Icon: ShieldCheck,  tone: 'bg-ok' },
 ];
 
 /** Explains a health score: every deduction, grouped by dimension. */
@@ -12,45 +15,41 @@ export default function ScoreBreakdown({ score }: { score: HealthScore }) {
   const factors = score.factors ?? [];
 
   return (
-    <div className="card rounded-2xl">
-      <div className="flex items-center gap-2 mb-4">
-        <Scale className="w-4 h-4 text-blue-400" />
-        <h3 className="text-sm font-bold text-gray-200">Why this score</h3>
-        <span className="text-xs text-gray-600 ml-auto">overall = 45% testing + 30% configuration + 25% security</span>
-      </div>
+    <section>
+      <SectionHeading Icon={Scale} title="Why this score" hint="overall = 45% testing + 30% configuration + 25% security" tone="bg-med" />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {DIMENSIONS.map((d) => {
-          const items = factors.filter((f) => f.dimension === d.id);
+        {DIMENSIONS.map(({ id, label, weight, Icon, tone }) => {
+          const items = factors.filter((f) => f.dimension === id);
           return (
-            <div key={d.id} className="rounded-xl border border-gray-800/60 bg-gray-900/40 p-3">
-              <div className={`flex items-center gap-1.5 text-xs font-semibold mb-2 ${d.accent}`}>
-                {d.icon}
-                {d.label}
-                <span className="ml-auto font-mono text-gray-300">{score[d.id]}</span>
-                <span className="text-gray-600 font-normal">· {d.weight}</span>
+            <div key={id} className="nb-card flex flex-col">
+              <div className={`nb-band ${tone}`}>
+                <Icon className="w-4 h-4" strokeWidth={2.5} />
+                <span className="font-extrabold text-ink">{label}</span>
+                <span className="text-xs font-bold text-ink/80">{weight}</span>
+                <span className={`ml-auto px-2 py-0.5 border-2 border-ink font-mono font-bold tabular ${scoreFill(score[id])}`}>{score[id]}</span>
               </div>
               {items.length === 0 ? (
-                <p className="text-xs text-gray-600">No deductions.</p>
+                <p className="p-4 text-sm font-bold text-ink">No deductions.</p>
               ) : (
-                <ul className="space-y-1.5">
+                <ul className="divide-y-2 divide-ink/10">
                   {items.slice(0, 6).map((f, i) => (
-                    <li key={`${f.label}-${i}`} className="flex items-start gap-2 text-xs" title={f.detail}>
-                      <span className={`font-mono tabular-nums w-9 flex-shrink-0 text-right ${f.points < 0 ? 'text-red-400' : 'text-gray-500'}`}>
+                    <li key={`${f.label}-${i}`} className="flex items-start gap-3 px-4 py-2.5 text-sm" title={f.detail}>
+                      <span className={`font-mono font-bold tabular w-10 shrink-0 text-right ${f.points < 0 ? 'text-[#C2261F]' : 'text-muted'}`}>
                         {f.points > 0 ? `+${f.points}` : f.points}
                       </span>
-                      <span className="text-gray-400 leading-snug">
-                        {f.label}
-                        {f.detail && <span className="block text-gray-600">{f.detail}</span>}
+                      <span className="text-ink leading-snug">
+                        <InlineCode text={f.label} />
+                        {f.detail && <span className="block text-xs text-muted mt-0.5">{f.detail}</span>}
                       </span>
                     </li>
                   ))}
-                  {items.length > 6 && <li className="text-xs text-gray-600 pl-11">+{items.length - 6} smaller deductions</li>}
+                  {items.length > 6 && <li className="px-4 py-2 text-xs font-bold text-muted">+{items.length - 6} smaller deductions</li>}
                 </ul>
               )}
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

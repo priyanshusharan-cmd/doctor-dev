@@ -1,0 +1,63 @@
+name: Doctor Dev
+description: Find what will break before your developers do — untested hot code, config drift, dependency and CI supply-chain risks.
+author: priyanshusharan-cmd
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  path:
+    description: Folder to scan, relative to the workspace.
+    default: "."
+  fail-under:
+    description: Fail the step when the overall score is below this number (0-100). Empty to never fail on score.
+    default: ""
+  fail-on:
+    description: Fail the step on any finding at or above this severity (critical, high, medium, low). Empty to disable.
+    default: ""
+  vulnerabilities:
+    description: Match lockfile versions against osv.dev (sends package names and versions to the OSV API). true or false.
+    default: "false"
+  sarif:
+    description: Write SARIF 2.1.0 to this file, for github/codeql-action/upload-sarif.
+    default: ""
+  badge:
+    description: Write a README badge to this file (.svg image or .json shields.io endpoint).
+    default: ""
+
+outputs:
+  score:
+    description: Overall health score, 0-100.
+    value: ${{ steps.scan.outputs.score }}
+  grade:
+    description: Health grade, A-F.
+    value: ${{ steps.scan.outputs.grade }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Doctor Dev
+      shell: bash
+      run: |
+        npm ci --prefix "$GITHUB_ACTION_PATH/backend" --no-audit --no-fund --loglevel=error
+        npm run build --prefix "$GITHUB_ACTION_PATH/backend" --silent
+
+    - name: Scan
+      id: scan
+      shell: bash
+      # Inputs reach the script only through environment variables, never ${{ }} expansion.
+      env:
+        DD_PATH: ${{ inputs.path }}
+        DD_FAIL_UNDER: ${{ inputs.fail-under }}
+        DD_FAIL_ON: ${{ inputs.fail-on }}
+        DD_SARIF: ${{ inputs.sarif }}
+        DD_VULNS: ${{ inputs.vulnerabilities }}
+        DD_BADGE: ${{ inputs.badge }}
+      run: |
+        args=("$DD_PATH" --max-items 10)
+        if [ -n "$DD_FAIL_UNDER" ]; then args+=(--fail-under "$DD_FAIL_UNDER"); fi
+        if [ -n "$DD_FAIL_ON" ]; then args+=(--fail-on "$DD_FAIL_ON"); fi
+        if [ -n "$DD_SARIF" ]; then args+=(--sarif "$DD_SARIF"); fi
+        if [ "$DD_VULNS" = "true" ]; then args+=(--vulns); fi
+        if [ -n "$DD_BADGE" ]; then args+=(--badge "$DD_BADGE"); fi
+        node "$GITHUB_ACTION_PATH/backend/dist/cli/index.js" "${args[@]}"

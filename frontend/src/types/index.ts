@@ -205,7 +205,17 @@ export type IssueCategory =
   | 'ci'
   | 'documentation'
   | 'scripts'
-  | 'security';
+  | 'security'
+  | 'dependencies'
+  | 'supply_chain'
+  | 'tests';
+
+export interface QuickFix {
+  label: string;
+  language: 'bash' | 'yaml' | 'dotenv' | 'json' | 'dockerfile' | 'text';
+  content: string;
+  path?: string;
+}
 
 export interface ConfigIssue {
   id: string;
@@ -218,6 +228,7 @@ export interface ConfigIssue {
   line?: number;
   evidence: string[];
   recommendedFix: string;
+  fix?: QuickFix;
   affectedFiles?: string[];
   whyDoctorDevBelievesThis?: string;
   whyUncertain?: string;
@@ -323,6 +334,119 @@ export interface PriorityFinding {
   sourceIssueIds: string[];
 }
 
+// ─── Dependency health, workflow security, change hotspots ────────────────────
+
+export interface DependencyProblem {
+  name: string;
+  manifest: string;
+  files: string[];
+  inProduction: boolean;
+}
+
+export interface DependencyReport {
+  manifests: string[];
+  declared: number;
+  unlisted: DependencyProblem[];
+  devOnlyInProduction: DependencyProblem[];
+  unused: Array<{ name: string; manifest: string }>;
+  lockfiles: string[];
+}
+
+export interface WorkflowReport {
+  workflows: string[];
+  thirdPartyActions: number;
+  pinnedActions: number;
+  workflowsWithPermissions: number;
+  hasDependencyUpdateTool: boolean;
+}
+
+export interface ChangeHotspot {
+  filePath: string;
+  commits: number;
+  authors: number;
+  lastChanged: string;
+  importance: 'critical' | 'high' | 'medium' | 'low';
+  coverageStatus: CoverageStatus;
+  complexity?: number;
+  /** 0–1: change frequency × importance × complexity × missing test evidence */
+  risk: number;
+}
+
+export interface KnowledgeRisk {
+  busFactor: number;
+  authors: number;
+  filesAnalyzed: number;
+  soloHotFiles: Array<{ filePath: string; commits: number }>;
+}
+
+export interface ChangeCoupling {
+  a: string;
+  b: string;
+  together: number;
+  degree: number;
+  hidden: boolean;
+}
+
+export interface TestHygieneReport {
+  focused: Array<{ file: string; line: number }>;
+  skipped: number;
+  skippedFiles: string[];
+}
+
+export interface VulnerablePackage {
+  name: string;
+  version: string;
+  ecosystem: string;
+  direct: boolean;
+  dev: boolean;
+  severity: IssueSeverity;
+  ids: string[];
+  summaries: string[];
+  fixedIn?: string;
+}
+
+export interface VulnerabilityReport {
+  checked: boolean;
+  source: 'osv.dev';
+  lockfiles: string[];
+  packagesScanned: number;
+  vulnerable: VulnerablePackage[];
+  error?: string;
+}
+
+export interface AppliedConfig {
+  file: string;
+  ignore: string[];
+  disable: string[];
+  suppressed: number;
+}
+
+export interface FindingRef {
+  key: string;
+  kind: 'issue' | 'gap';
+  title: string;
+  severity: IssueSeverity;
+  filePath?: string;
+}
+
+export interface ScanComparison {
+  previousScannedAt: string;
+  scoreBefore: number;
+  gradeBefore: 'A' | 'B' | 'C' | 'D' | 'F';
+  scoreAfter: number;
+  gradeAfter: 'A' | 'B' | 'C' | 'D' | 'F';
+  newFindings: FindingRef[];
+  fixedFindings: FindingRef[];
+  unchanged: number;
+}
+
+export interface GitActivity {
+  commitsAnalyzed: number;
+  firstCommitDate?: string;
+  lastCommitDate?: string;
+  truncated: boolean;
+}
+
 export interface AnalysisResult {
   analysisId: string;
   repositoryProfile: RepositoryProfile;
@@ -337,6 +461,16 @@ export interface AnalysisResult {
   healthScore: HealthScore;
   testRunResult?: TestRunResult;
   testEvidence?: TestEvidenceSummary;
+  dependencyReport?: DependencyReport;
+  workflowReport?: WorkflowReport;
+  hotspots?: ChangeHotspot[];
+  gitActivity?: GitActivity;
+  knowledge?: KnowledgeRisk;
+  coupling?: ChangeCoupling[];
+  testHygiene?: TestHygieneReport;
+  vulnerabilityReport?: VulnerabilityReport;
+  config?: AppliedConfig;
+  comparison?: ScanComparison;
   /** Non-fatal problems hit during analysis (a stage that failed and was skipped) */
   warnings?: string[];
   scannedAt: string;

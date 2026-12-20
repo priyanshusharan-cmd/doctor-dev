@@ -2,6 +2,7 @@ import path from 'path';
 import { Project, SyntaxKind } from 'ts-morph';
 import { readFileSafe, relativePath } from '../utils/security';
 import { scoreImportance } from './importance';
+import { cyclomaticComplexity } from './complexity';
 import type { CodeSymbol, RouteInfo, SymbolKind, SymbolImportance, SourceType } from '../types';
 
 // ─── Importance signals ───────────────────────────────────────────────────────
@@ -184,6 +185,7 @@ export function analyzeCode(
         importanceReasons: reasons,
         isAsync: fn.isAsync(),
         paramCount: params,
+        complexity: cyclomaticComplexity(fn),
       });
     });
 
@@ -232,6 +234,7 @@ export function analyzeCode(
           importanceReasons: mReasons,
           isAsync: method.isAsync(),
           paramCount: mParams,
+          complexity: cyclomaticComplexity(method),
         });
       });
     });
@@ -269,6 +272,7 @@ export function analyzeCode(
           ? (init.asKind(SyntaxKind.ArrowFunction)?.isAsync() ?? false)
           : false,
         paramCount: params,
+        complexity: cyclomaticComplexity(init),
       });
     });
   }

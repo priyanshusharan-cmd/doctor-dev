@@ -1,160 +1,99 @@
-import { Microscope, Settings2, Zap, GitBranch, Shield, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { FlaskConical, Settings2, Flame, Boxes, Link2, Bug, Users, Terminal } from 'lucide-react';
+import { GradeStamp } from '../components/HealthScoreCard';
+import { CopyButton } from '../components/ui';
 
-interface FeatureCardProps {
-  icon: React.ReactNode;
-  color: string;
-  glowClass: string;
-  title: string;
-  subtitle: string;
-  bullets: string[];
-}
+const ENGINES: Array<{ name: string; fill: string; Icon: typeof Flame; checks: Array<{ Icon: typeof Flame; name: string; what: string }> }> = [
+  {
+    name: 'TestPilot', fill: 'bg-pilot', Icon: FlaskConical, checks: [
+      { Icon: FlaskConical, name: 'Test evidence', what: 'Traces every test through its imports to the code it really loads, then lists the files, routes, and auth paths nothing tests.' },
+      { Icon: Flame, name: 'Release risk', what: 'Ranks untested files by how often they change and how complex they are, from git history.' },
+      { Icon: Users, name: 'Team & history', what: 'Bus factor, files only one person knows, and files that keep changing together without importing each other.' },
+    ],
+  },
+  {
+    name: 'ConfigDoctor', fill: 'bg-info', Icon: Settings2, checks: [
+      { Icon: Settings2, name: 'Configuration drift', what: 'Cross-checks env vars, Docker, Compose, CI, ports, runtime versions, and the README against the code.' },
+      { Icon: Boxes, name: 'Dependencies', what: 'Imports nobody declared, devDependencies in runtime code, unused packages, and lockfiles that will break npm ci.' },
+      { Icon: Link2, name: 'CI supply chain', what: 'Script injection, untrusted pull request checkouts, unpinned actions, and over-broad tokens in GitHub Actions.' },
+      { Icon: Bug, name: 'Vulnerabilities', what: 'Optional: matches exact lockfile versions against the OSV database (osv.dev).' },
+    ],
+  },
+];
 
-function FeatureCard({ icon, color, glowClass, title, subtitle, bullets }: FeatureCardProps) {
-  return (
-    <div className={`card-glass p-6 rounded-2xl border border-white/5 group hover:border-white/10 transition-all duration-300 ${glowClass}`}>
-      <div className={`w-11 h-11 rounded-xl flex items-center justify-center mb-4 ${color}`}>
-        {icon}
-      </div>
-      <h3 className="text-base font-bold text-white mb-1">{title}</h3>
-      <p className="text-sm text-gray-500 mb-4 leading-relaxed">{subtitle}</p>
-      <ul className="space-y-2">
-        {bullets.map((b) => (
-          <li key={b} className="flex items-start gap-2 text-xs text-gray-400">
-            <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-gray-600" />
-            {b}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+const SAMPLE = [
+  { sev: 'nb-badge-critical', label: 'critical', text: 'POST /change-password is never called by a test' },
+  { sev: 'nb-badge-high', label: 'high', text: 'npm ci in CI will fail: no lockfile is committed' },
+  { sev: 'nb-badge-high', label: 'high', text: 'Issue titles run as shell code in welcome.yml' },
+];
 
-function WorkflowStep({ n, label, sub, color }: { n: number; label: string; sub: string; color: string }) {
-  return (
-    <div className="flex flex-col items-center text-center">
-      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center mb-2 text-sm font-bold ${color}`}>
-        {n}
-      </div>
-      <p className="text-xs font-semibold text-gray-300">{label}</p>
-      <p className="text-xs text-gray-600 mt-0.5 max-w-20">{sub}</p>
-    </div>
-  );
-}
+const CLI = 'npm run scan -- expressjs/express --fail-under 75 --sarif doctor-dev.sarif';
 
 export default function EmptyDashboard() {
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Hero section */}
-      <div className="relative overflow-hidden rounded-2xl border border-gray-800/60 p-8"
-        style={{ background: 'linear-gradient(135deg, rgba(17, 24, 39, 0.9) 0%, rgba(11, 17, 32, 0.95) 100%)' }}>
-        {/* Background decoration */}
-        <div className="absolute inset-0 bg-grid opacity-50" />
-        <div className="absolute top-0 right-0 w-80 h-80 rounded-full opacity-5 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #3b82f6 0%, transparent 70%)' }} />
-        <div className="absolute bottom-0 left-0 w-60 h-60 rounded-full opacity-5 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #8b5cf6 0%, transparent 70%)' }} />
-
-        <div className="relative">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-400 bg-blue-950/50 border border-blue-800/50 px-3 py-1 rounded-full">
-              <Zap className="w-3 h-3" />
-              Evidence-based analysis
-            </span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl font-black text-white mb-3 leading-tight">
-            A health check for<br />
-            <span className="text-gradient-blue">your whole repository.</span>
+    <div className="space-y-8 nb-rise">
+      <section className="grid lg:grid-cols-[1.25fr_1fr] gap-6 items-stretch">
+        <div className="nb-card p-6 sm:p-8 flex flex-col justify-center">
+          <h1 className="font-black text-ink tracking-tightest leading-[0.92] text-[clamp(2.4rem,5.5vw,4.5rem)]">
+            Find what will break before your users do.
           </h1>
-          <p className="text-base text-gray-400 leading-relaxed max-w-2xl mb-6">
-            Point Doctor Dev at a repository. It traces which code your tests actually load, finds the files
-            and API routes they never reach, and catches configuration drift — with the evidence behind every finding.
+          <p className="text-lg text-ink mt-5 max-w-[60ch] leading-relaxed">
+            Doctor Dev reads a repository the way a careful reviewer would: what the tests actually reach, which config disagrees with the code,
+            which dependencies only work by accident, and which busy files have no safety net. Every finding comes with its evidence and a fix.
           </p>
+        </div>
 
-          {/* Stats */}
-          <div className="flex flex-wrap items-center gap-6">
-            {[
-              { value: '2', label: 'Analysis engines' },
-              { value: 'Imports', label: 'Traced from every test' },
-              { value: 'A–F', label: 'Explained score' },
-            ].map(({ value, label }) => (
-              <div key={label}>
-                <span className="text-2xl font-bold text-white tabular-nums">{value}</span>
-                <p className="text-xs text-gray-500">{label}</p>
-              </div>
-            ))}
+        <figure className="nb-card bg-card flex flex-col" aria-label="Example report">
+          <div className="nb-band bg-med justify-between">
+            <span className="nb-label">Example report</span>
+            <span className="text-xs font-bold">rideshare-api · demo data</span>
           </div>
-        </div>
-      </div>
+          <div className="p-6 flex items-center gap-6">
+            <GradeStamp grade="D" />
+            <div>
+              <p className="text-5xl font-black tabular tracking-tightest leading-none">63</p>
+              <p className="text-sm font-bold text-muted mt-1">out of 100</p>
+            </div>
+          </div>
+          <ul className="mt-auto border-t-3 border-ink divide-y-2 divide-ink/10">
+            {SAMPLE.map((s) => (
+              <li key={s.text} className="flex items-start gap-2.5 px-4 py-2.5 text-sm">
+                <span className={`${s.sev} mt-0.5`}>{s.label}</span>
+                <span className="text-ink leading-snug">{s.text}</span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      </section>
 
-      {/* Feature cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <FeatureCard
-          icon={<Microscope className="w-5 h-5 text-purple-400" />}
-          color="bg-purple-950/60 border border-purple-800/40"
-          glowClass="hover:glow-purple"
-          title="TestPilot"
-          subtitle="Finds what your test suite forgot to cover"
-          bullets={[
-            'Traces test imports to the code they load',
-            'Finds untested files and API routes',
-            'Flags auth and payment code with no failure tests',
-            'Writes starter test skeletons in your framework',
-          ]}
-        />
-        <FeatureCard
-          icon={<Settings2 className="w-5 h-5 text-cyan-400" />}
-          color="bg-cyan-950/60 border border-cyan-800/40"
-          glowClass="hover:glow-cyan"
-          title="ConfigDoctor"
-          subtitle="Finds the 'works on my machine' problems"
-          bullets={[
-            'Finds undocumented environment variables',
-            'Checks Docker, Compose, CI & README for drift',
-            'Catches CI running unsupported Node versions',
-            'Finds committed .env files and hardcoded keys',
-          ]}
-        />
-      </div>
-
-      {/* Workflow */}
-      <div className="card rounded-2xl">
-        <div className="flex items-center gap-2 mb-5">
-          <GitBranch className="w-4 h-4 text-gray-500" />
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">How it works</span>
-        </div>
-        <div className="flex items-start gap-2 overflow-x-auto pb-2">
-          {[
-            { n: 1, label: 'Scan', sub: 'File & stack detection', color: 'text-blue-400 border-blue-800/60 bg-blue-950/30' },
-            { n: 2, label: 'Trace', sub: 'Test → code imports', color: 'text-purple-400 border-purple-800/60 bg-purple-950/30' },
-            { n: 3, label: 'Detect', sub: 'Gaps & issues', color: 'text-orange-400 border-orange-800/60 bg-orange-950/30' },
-            { n: 4, label: 'Explain', sub: 'Why it matters', color: 'text-yellow-400 border-yellow-800/60 bg-yellow-950/30' },
-            { n: 5, label: 'Generate', sub: 'Test skeletons', color: 'text-cyan-400 border-cyan-800/60 bg-cyan-950/30' },
-            { n: 6, label: 'Report', sub: 'Health score', color: 'text-green-400 border-green-800/60 bg-green-950/30' },
-          ].map((step, i, arr) => (
-            <div key={step.n} className="flex items-start gap-2 flex-shrink-0">
-              <WorkflowStep {...step} />
-              {i < arr.length - 1 && (
-                <div className="h-10 flex items-center">
-                  <ArrowRight className="w-3.5 h-3.5 text-gray-700 flex-shrink-0" />
-                </div>
-              )}
+      <section aria-labelledby="checks-title">
+        <h2 id="checks-title" className="text-2xl font-black tracking-tight mb-3">What gets checked</h2>
+        <div className="grid lg:grid-cols-2 gap-6">
+          {ENGINES.map(({ name, fill, Icon, checks }) => (
+            <div key={name} className="nb-card">
+              <div className={`nb-band ${fill}`}><Icon className="w-5 h-5" strokeWidth={2.5} /><span className="text-lg font-black">{name}</span></div>
+              <ul className="divide-y-2 divide-ink/10">
+                {checks.map((c) => (
+                  <li key={c.name} className="flex gap-3 px-4 py-3">
+                    <c.Icon className="w-5 h-5 mt-0.5 shrink-0" strokeWidth={2.5} />
+                    <div>
+                      <p className="font-extrabold text-ink">{c.name}</p>
+                      <p className="text-sm text-ink/85 leading-relaxed mt-0.5">{c.what}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* CTA footer */}
-      <div className="flex items-center gap-3 p-4 rounded-xl border border-blue-900/40 bg-blue-950/10">
-        <Shield className="w-5 h-5 text-blue-400 flex-shrink-0" />
-        <p className="text-sm text-gray-400">
-          Enter a GitHub URL or local path above and click{' '}
-          <span className="text-gray-200 font-semibold">Analyze</span>
-          , or open the menu and choose{' '}
-          <span className="text-gray-200 font-semibold">Try Demo</span>
-          {' '}to see Doctor Dev in action.
-        </p>
-      </div>
+      <section className="nb-card" aria-labelledby="cli-title">
+        <div className="nb-band bg-ink text-card justify-between">
+          <span id="cli-title" className="flex items-center gap-2 font-extrabold"><Terminal className="w-4 h-4" strokeWidth={2.5} />Same checks in the terminal and CI</span>
+          <CopyButton text={CLI} label="Copy command" />
+        </div>
+        <pre className="nb-code">{`$ ${CLI}`}</pre>
+      </section>
     </div>
   );
 }

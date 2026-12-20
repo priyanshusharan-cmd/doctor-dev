@@ -1,107 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="1200" height="250" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 230" width="1200" height="230" role="img" aria-labelledby="title desc">
   <title id="title">Doctor Dev analysis pipeline</title>
-  <desc id="desc">Animated progress through the seven analysis states: pending, scanning, analyzing code, analyzing tests, analyzing config, prioritizing, complete.</desc>
+  <desc id="desc">Seven stages in order: pending, scanning, analyzing code, analyzing tests and history, analyzing config, dependencies and workflows, prioritizing, complete. Each stage fills in turn.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#070b14"/>
-      <stop offset="1" stop-color="#0f1530"/>
-    </linearGradient>
-    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#3b82f6"/>
-      <stop offset="0.5" stop-color="#8b5cf6"/>
-      <stop offset="1" stop-color="#22c55e"/>
-    </linearGradient>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="5" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
     <style>
-      .t { font-family: Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+      .t { font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; }
       .m { font-family: 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace; }
+      .fill { opacity: 0; animation: on 10s steps(1, end) infinite; }
+      @keyframes on { 0% { opacity: 0; } 100% { opacity: 0; } }
+      .s0 { animation-name: s0; } .s1 { animation-name: s1; } .s2 { animation-name: s2; } .s3 { animation-name: s3; }
+      .s4 { animation-name: s4; } .s5 { animation-name: s5; } .s6 { animation-name: s6; }
+      @keyframes s0 { 0%, 95% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes s1 { 0%, 12% { opacity: 0; } 13%, 95% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes s2 { 0%, 25% { opacity: 0; } 26%, 95% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes s3 { 0%, 38% { opacity: 0; } 39%, 95% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes s4 { 0%, 51% { opacity: 0; } 52%, 95% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes s5 { 0%, 64% { opacity: 0; } 65%, 95% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes s6 { 0%, 77% { opacity: 0; } 78%, 95% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .fill { animation: none; opacity: 1; } }
     </style>
   </defs>
 
-  <rect width="1200" height="250" rx="24" fill="url(#bg)"/>
-  <text class="t" x="40" y="46" font-size="20" font-weight="800" fill="#f1f5f9">Analysis pipeline</text>
-  <text class="t" x="1160" y="46" font-size="13" fill="#64748b" text-anchor="end">poll GET /api/analysis/:id every 1.2s</text>
+  <rect width="1200" height="230" fill="#EEF5EF"/>
+  <rect x="26" y="26" width="1154" height="190" fill="#111111"/>
+  <rect x="20" y="20" width="1154" height="190" fill="#FFFFFF" stroke="#111111" stroke-width="4"/>
+  <text class="t" x="44" y="60" font-size="22" font-weight="900" fill="#111111">Analysis pipeline</text>
+  <text class="m" x="1150" y="60" font-size="13" fill="#3F4A43" text-anchor="end">the dashboard polls GET /api/analysis/:id · the CLI runs it inline</text>
 
-  <!-- Connector track -->
-  <line x1="110" y1="118" x2="1090" y2="118" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>
-  <line x1="110" y1="118" x2="1090" y2="118" stroke="url(#bar)" stroke-width="4" stroke-linecap="round" stroke-dasharray="980" stroke-dashoffset="980" filter="url(#glow)">
-    <animate attributeName="stroke-dashoffset" values="980;0;0;980" keyTimes="0;0.8;0.95;1" dur="9s" repeatCount="indefinite"/>
-  </line>
+  <!-- Track -->
+  <rect x="44" y="112" width="1106" height="4" fill="#111111"/>
 
-  <!-- Stage nodes: each lights up at its moment and stays lit until the loop restarts -->
-  <g class="t" text-anchor="middle">
-    <!-- x positions: 110 + i * 163.33 -->
-    <g transform="translate(110 118)">
-      <circle r="26" fill="#0b1324" stroke="#334155" stroke-width="2"/>
-      <circle r="26" fill="#1e3a8a" stroke="#60a5fa" stroke-width="2.5" opacity="0" filter="url(#glow)">
-        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.02;0.95;1" dur="9s" repeatCount="indefinite"/>
-      </circle>
-      <text y="6" font-size="17" fill="#e2e8f0">⏳</text>
-      <text class="m" y="62" font-size="13" fill="#94a3b8">pending</text>
+  <g class="t" font-weight="800" text-anchor="middle">
+    <!-- 7 stages, 158px apart starting at 107 -->
+    <g transform="translate(107 114)">
+      <rect x="-30" y="-30" width="60" height="60" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+      <rect class="fill s0" x="-30" y="-30" width="60" height="60" fill="#FFD23F" stroke="#111111" stroke-width="3"/>
+      <text y="8" font-size="22">1</text>
+      <text class="m" y="56" font-size="13" font-weight="700">pending</text>
     </g>
-    <g transform="translate(273.3 118)">
-      <circle r="26" fill="#0b1324" stroke="#334155" stroke-width="2"/>
-      <circle r="26" fill="#1e3a8a" stroke="#60a5fa" stroke-width="2.5" opacity="0" filter="url(#glow)">
-        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.133;0.15;0.95;1" dur="9s" repeatCount="indefinite"/>
-      </circle>
-      <text y="6" font-size="17" fill="#e2e8f0">📂</text>
-      <text class="m" y="62" font-size="13" fill="#94a3b8">scanning</text>
+    <g transform="translate(265 114)">
+      <rect x="-30" y="-30" width="60" height="60" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+      <rect class="fill s1" x="-30" y="-30" width="60" height="60" fill="#7CB7FF" stroke="#111111" stroke-width="3"/>
+      <text y="8" font-size="22">2</text>
+      <text class="m" y="56" font-size="13" font-weight="700">scanning</text>
+      <text y="74" font-size="12" font-weight="600" fill="#3F4A43">files, stack, config file</text>
     </g>
-    <g transform="translate(436.7 118)">
-      <circle r="26" fill="#0b1324" stroke="#334155" stroke-width="2"/>
-      <circle r="26" fill="#3b0764" stroke="#a78bfa" stroke-width="2.5" opacity="0" filter="url(#glow)">
-        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.266;0.283;0.95;1" dur="9s" repeatCount="indefinite"/>
-      </circle>
-      <text y="6" font-size="17" fill="#e2e8f0">🌳</text>
-      <text class="m" y="62" font-size="13" fill="#94a3b8">analyzing_code</text>
+    <g transform="translate(423 114)">
+      <rect x="-30" y="-30" width="60" height="60" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+      <rect class="fill s2" x="-30" y="-30" width="60" height="60" fill="#B69CFF" stroke="#111111" stroke-width="3"/>
+      <text y="8" font-size="22">3</text>
+      <text class="m" y="56" font-size="13" font-weight="700">analyzing_code</text>
+      <text y="74" font-size="12" font-weight="600" fill="#3F4A43">AST, routes, complexity</text>
     </g>
-    <g transform="translate(600 118)">
-      <circle r="26" fill="#0b1324" stroke="#334155" stroke-width="2"/>
-      <circle r="26" fill="#3b0764" stroke="#a78bfa" stroke-width="2.5" opacity="0" filter="url(#glow)">
-        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.4;0.417;0.95;1" dur="9s" repeatCount="indefinite"/>
-      </circle>
-      <text y="6" font-size="17" fill="#e2e8f0">🧪</text>
-      <text class="m" y="62" font-size="13" fill="#94a3b8">analyzing_tests</text>
+    <g transform="translate(581 114)">
+      <rect x="-30" y="-30" width="60" height="60" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+      <rect class="fill s3" x="-30" y="-30" width="60" height="60" fill="#B69CFF" stroke="#111111" stroke-width="3"/>
+      <text y="8" font-size="22">4</text>
+      <text class="m" y="56" font-size="13" font-weight="700">analyzing_tests</text>
+      <text y="74" font-size="12" font-weight="600" fill="#3F4A43">imports, gaps, git history</text>
     </g>
-    <g transform="translate(763.3 118)">
-      <circle r="26" fill="#0b1324" stroke="#334155" stroke-width="2"/>
-      <circle r="26" fill="#083344" stroke="#22d3ee" stroke-width="2.5" opacity="0" filter="url(#glow)">
-        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.533;0.55;0.95;1" dur="9s" repeatCount="indefinite"/>
-      </circle>
-      <text y="6" font-size="17" fill="#e2e8f0">⚙️</text>
-      <text class="m" y="62" font-size="13" fill="#94a3b8">analyzing_config</text>
+    <g transform="translate(739 114)">
+      <rect x="-30" y="-30" width="60" height="60" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+      <rect class="fill s4" x="-30" y="-30" width="60" height="60" fill="#7CB7FF" stroke="#111111" stroke-width="3"/>
+      <text y="8" font-size="22">5</text>
+      <text class="m" y="56" font-size="13" font-weight="700">analyzing_config</text>
+      <text y="74" font-size="12" font-weight="600" fill="#3F4A43">env, deps, workflows, OSV</text>
     </g>
-    <g transform="translate(926.7 118)">
-      <circle r="26" fill="#0b1324" stroke="#334155" stroke-width="2"/>
-      <circle r="26" fill="#422006" stroke="#f59e0b" stroke-width="2.5" opacity="0" filter="url(#glow)">
-        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.666;0.683;0.95;1" dur="9s" repeatCount="indefinite"/>
-      </circle>
-      <text y="6" font-size="17" fill="#e2e8f0">📊</text>
-      <text class="m" y="62" font-size="13" fill="#94a3b8">prioritizing</text>
+    <g transform="translate(897 114)">
+      <rect x="-30" y="-30" width="60" height="60" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+      <rect class="fill s5" x="-30" y="-30" width="60" height="60" fill="#FF9F45" stroke="#111111" stroke-width="3"/>
+      <text y="8" font-size="22">6</text>
+      <text class="m" y="56" font-size="13" font-weight="700">prioritizing</text>
+      <text y="74" font-size="12" font-weight="600" fill="#3F4A43">score, findings, diff</text>
     </g>
-    <g transform="translate(1090 118)">
-      <circle r="26" fill="#0b1324" stroke="#334155" stroke-width="2"/>
-      <circle r="26" fill="#052e16" stroke="#22c55e" stroke-width="2.5" opacity="0" filter="url(#glow)">
-        <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.8;0.817;0.95;1" dur="9s" repeatCount="indefinite"/>
-        <animate attributeName="r" values="26;26;31;26;26" keyTimes="0;0.8;0.84;0.88;1" dur="9s" repeatCount="indefinite"/>
-      </circle>
-      <text y="6" font-size="17" fill="#e2e8f0">✅</text>
-      <text class="m" y="62" font-size="13" fill="#94a3b8">complete</text>
+    <g transform="translate(1055 114)">
+      <rect x="-30" y="-30" width="60" height="60" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+      <rect class="fill s6" x="-30" y="-30" width="60" height="60" fill="#7BE495" stroke="#111111" stroke-width="3"/>
+      <text y="8" font-size="22">7</text>
+      <text class="m" y="56" font-size="13" font-weight="700">complete</text>
+      <text y="74" font-size="12" font-weight="600" fill="#3F4A43">report, SARIF, badge</text>
     </g>
-  </g>
-
-  <!-- Percentage readout -->
-  <g class="m" font-size="14" fill="#cbd5e1">
-    <text x="40" y="222">progress</text>
-    <rect x="130" y="210" width="900" height="14" rx="7" fill="#1e293b"/>
-    <rect x="130" y="210" width="0" height="14" rx="7" fill="url(#bar)">
-      <animate attributeName="width" values="45;180;360;540;702;828;900;900;45" keyTimes="0;0.133;0.266;0.4;0.533;0.666;0.8;0.95;1" dur="9s" repeatCount="indefinite" calcMode="discrete"/>
-    </rect>
-    <text x="1160" y="222" text-anchor="end" fill="#4ade80" opacity="0">done
-      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.8;0.817;0.95;1" dur="9s" repeatCount="indefinite"/>
-    </text>
   </g>
 </svg>

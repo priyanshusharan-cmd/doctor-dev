@@ -36,6 +36,7 @@ analyzers/
   testing/    Test-gap detection, coverage estimation
   config/     Env vars, Docker, CI, port, secret scanning
   runtime/    Node version, engine compatibility
+cli/          Terminal report, quality gates, GitHub annotations
 runners/      Controlled test execution (execa-based)
 models/       In-memory session store
 types/        Shared TypeScript types (single source of truth)
@@ -97,6 +98,9 @@ Repository
 - Validate all request bodies with `zod` before processing.
 
 ### Frontend
+- Visual system is neo-brutalist: ink (#111) borders, hard zero-blur shadows (`shadow-nb*`), flat accents
+  with fixed meanings (crit/high/med/ok/info/pilot/act in tailwind.config.js), square corners. Use the
+  `nb-*` component classes in index.css and the shared pieces in components/ui.tsx; no gradients or glows.
 - Components are functional only — no class components.
 - Every async operation must have loading, success, error, and empty states.
 - Never expose secret values in UI output, even if backend sends them (it must not).

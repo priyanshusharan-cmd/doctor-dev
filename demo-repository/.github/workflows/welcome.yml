@@ -1,0 +1,20 @@
+name: Welcome
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+      # DELIBERATE GAP: a third-party action that follows a moving branch
+      - uses: peter-evans/create-or-update-comment@main
+        with:
+          issue-number: ${{ github.event.issue.number }}
+          body: Thanks for opening an issue! A maintainer will take a look soon.
+
+      # DELIBERATE GAP: the issue title is expanded straight into a shell script
+      - name: Log the new issue
+        run: |
+          echo "New issue: ${{ github.event.issue.title }}"
