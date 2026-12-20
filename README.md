@@ -8,18 +8,18 @@
 <br>
 
 <a href="https://github.com/priyanshusharan-cmd/doctor-dev">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=600&size=20&duration=2800&pause=900&color=22D3EE&center=true&vCenter=true&width=760&lines=Scans+real+files+%E2%80%94+not+vibes.;Finds+untested+auth%2C+payments%2C+and+API+routes.;Ranks+untested+code+by+how+often+it+changes.;Catches+env%2C+Docker%2C+CI%2C+and+dependency+drift.;Audits+GitHub+Actions+for+supply-chain+risks.;Scores+repository+health+from+A+to+F." alt="Scans real files — not vibes. Finds untested auth, payments, and API routes. Ranks untested code by how often it changes. Catches env, Docker, CI, and dependency drift. Audits GitHub Actions for supply-chain risks. Scores repository health from A to F.">
+  <img src="https://readme-typing-svg.demolab.com?font=Archivo&weight=800&size=22&duration=2600&pause=900&color=111111&background=FFD23F&center=true&vCenter=true&width=760&height=48&lines=Scans+real+files+%E2%80%94+not+vibes.;Finds+untested+auth%2C+payments%2C+and+API+routes.;Ranks+untested+code+by+how+often+it+changes.;Catches+env%2C+Docker%2C+CI%2C+and+dependency+drift.;Audits+GitHub+Actions+for+supply-chain+risks.;Scores+repository+health+from+A+to+F." alt="Scans real files — not vibes. Finds untested auth, payments, and API routes. Ranks untested code by how often it changes. Catches env, Docker, CI, and dependency drift. Audits GitHub Actions for supply-chain risks. Scores repository health from A to F.">
 </a>
 
 <br><br>
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=061a23)](https://react.dev/)
-[![Express](https://img.shields.io/badge/Express-4-111827?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
-[![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
-[![Node](https://img.shields.io/badge/Node-22%2B-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Tests](https://img.shields.io/badge/tests-118_passing-22c55e?style=for-the-badge&logo=vitest&logoColor=white)](#-quality-and-validation)
-[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-7CB7FF?style=for-the-badge&logo=typescript&logoColor=white&labelColor=111111)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-18-B69CFF?style=for-the-badge&logo=react&logoColor=white&labelColor=111111)](https://react.dev/)
+[![Express](https://img.shields.io/badge/Express-4-FF8FC7?style=for-the-badge&logo=express&logoColor=white&labelColor=111111)](https://expressjs.com/)
+[![Vite](https://img.shields.io/badge/Vite-6-FFD23F?style=for-the-badge&logo=vite&logoColor=white&labelColor=111111)](https://vite.dev/)
+[![Node](https://img.shields.io/badge/Node-22%2B-7BE495?style=for-the-badge&logo=node.js&logoColor=white&labelColor=111111)](https://nodejs.org/)
+[![Tests](https://img.shields.io/badge/tests-118_passing-7BE495?style=for-the-badge&logo=vitest&logoColor=white&labelColor=111111)](#-quality-and-validation)
+[![License: MIT](https://img.shields.io/badge/License-MIT-FF9F45?style=for-the-badge&labelColor=111111)](LICENSE)
 
 **A repository health scanner that finds missing test coverage, configuration drift, unsafe runtime assumptions, and release risks — before they become expensive failures.**
 
@@ -45,11 +45,19 @@ Static analysis, not guesswork · Every point of the score explained · Calibrat
 
 <div align="center">
 
-https://github.com/user-attachments/assets/0f762bcb-6212-45c9-b160-565cfe1926e8
+<img src="docs/demo/doctor-dev-demo.gif" alt="Walkthrough: typing ./demo-repository and pressing Analyze, the report appearing with grade D 63, scrolling through what to fix first and why the score, the TestPilot gaps, ConfigDoctor's dependency and GitHub Actions panels, opening a script-injection finding and copying its quick fix, and the Report page with SARIF, badge, and workflow exports." width="100%">
 
-<sub>Recorded with version 1.0, before the neo-brutalist redesign and the 1.1 checks — see the <a href="#-product-tour">product tour</a> for the current interface.</sub>
+<sub>The current dashboard, recorded end to end · <a href="docs/demo/doctor-dev-demo.mp4">full-quality MP4 (56 s)</a></sub>
 
 </div>
+
+<details>
+<summary><strong>🎞️ Original 1.0 hackathon demo</strong></summary>
+<br>
+
+https://github.com/user-attachments/assets/0f762bcb-6212-45c9-b160-565cfe1926e8
+
+</details>
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
@@ -81,7 +89,7 @@ Modern repositories rarely fail because of one obvious syntax error. They fail *
 Each file can look correct while the repository as a whole is inconsistent. **Doctor Dev connects those signals:**
 
 <div align="center">
-<img src="docs/screenshots/06-quickfix.png" alt="A Doctor Dev finding: a script injection in a GitHub Actions workflow, with the explanation, the recommended fix, a copy-paste quick fix, and the evidence line." width="100%">
+<img src="docs/assets/scanner.svg" alt="Animated: a scan line moves down a repository's files; as it passes each one, a finding appears with its severity — an auth route no test calls, an untested payments route, an undeclared morgan import, a Docker port mismatch, and a script injection in a workflow." width="100%">
 </div>
 
 Point it at a local directory or a public GitHub repository and it produces:
@@ -794,7 +802,8 @@ doctor-dev/
 ├── backend/                  Express analysis API
 ├── demo-repository/          Deliberately imperfect rideshare API
 ├── docs/
-│   ├── assets/               README artwork (SVG)
+│   ├── assets/               Animated README artwork (SVG, fonts embedded)
+│   ├── demo/                 Walkthrough video (MP4 and GIF)
 │   ├── screenshots/          Product screenshots
 │   ├── architecture.md       Technical architecture
 │   └── benchmark.md          Benchmark notes
