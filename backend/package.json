@@ -17,7 +17,7 @@
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "execa": "^5.1.1",
+    "execa": "^10.2.1",
     "express": "^4.19.2",
     "fast-glob": "^3.3.2",
     "picomatch": "^4.0.7",
