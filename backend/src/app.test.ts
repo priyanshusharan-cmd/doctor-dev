@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app';
 import { startAnalysis } from './services/analysisService';
+import { VERSION } from './version';
 
 vi.mock('./services/analysisService', () => ({ startAnalysis: vi.fn().mockResolvedValue('test-analysis') }));
 
@@ -55,7 +56,7 @@ describe('combined website and API', () => {
   it('serves API health from the same origin', async () => {
     const response = await fetch(`${base}/api/health`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: 'ok', version: '1.0.0' });
+    expect(await response.json()).toMatchObject({ status: 'ok', version: VERSION });
   });
 
   it('starts an analysis through the same origin', async () => {
@@ -65,7 +66,7 @@ describe('combined website and API', () => {
     });
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ analysisId: 'test-analysis', status: 'pending' });
-    expect(startAnalysis).toHaveBeenCalledWith('./demo-repository', { runTests: false, generateTests: true });
+    expect(startAnalysis).toHaveBeenCalledWith('./demo-repository', { runTests: false, generateTests: true, checkVulnerabilities: false });
   });
 
   it('keeps invalid API requests as JSON errors', async () => {

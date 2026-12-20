@@ -1,7 +1,7 @@
 # Doctor Dev — Project Status
 
 ## Current Phase
-**Phase 3/4/5 — Complete** ✅
+**Phase 7 — Release risk, supply chain, and CI integration (1.1.0)** ✅
 
 ---
 
@@ -33,6 +33,22 @@
 - Overhauled Health Score algorithm to avoid heavily penalizing mature repositories due to heuristic blindspots
 - Created `LanguageAdapter` architecture for extending support to Python, Java, Go, C++, Rust, C#, PHP (JS/TS & Python stubs implemented)
 - Successfully benchmarked against Express and Fastify to ensure mature projects score realistically
+
+### ✅ Phase 7 — Release Risk, Supply Chain & CI (1.1.0)
+Ideas borrowed from CodeScene (hotspots), knip (dependency drift), OpenSSF Scorecard (workflow security),
+and CI-native scanners (SARIF, quality gates, badges).
+- `services/pipeline.ts`: the analysis pipeline runs without the HTTP store, shared by the API and the CLI
+- `gitHistory.ts`: change hotspots = churn × importance × missing tests; untested hotspots raise gap severity
+- `dependencyAnalyzer.ts` / `lockfileAnalyzer.ts`: undeclared imports, devDependencies in unbundled runtime code,
+  unused runtime deps, conflicting/missing lockfiles, and `npm ci` / `cache: npm` without a lockfile
+- `workflowSecurity.ts`: script injection, pull_request_target checkouts, write-all tokens, missing permissions,
+  unpinned third-party actions, no Dependabot/Renovate (new `dependencies` and `supply_chain` categories)
+- `cli/`: `npm run scan`, `--fail-under`, `--fail-on`, SARIF/JSON/Markdown/badge output, GitHub annotations + job summary
+- `GET /api/analysis/:id/export/:format` (sarif, markdown, badge.svg, badge.json); `action.yml` composite action
+- `.env` files that git ignores are no longer reported as committed
+- UI: Dependencies and GitHub Actions panels, issue category filter, change hotspots (Overview + TestPilot),
+  "Run it on every pull request" card with SARIF, badge, and workflow snippet
+- CI for this repository (pinned actions, least-privilege token, self-scan) and Dependabot
 
 **TestPilot Updates**
 - Test file detection (Jest, Vitest, Mocha)
@@ -107,8 +123,14 @@ Or use the **Try Demo Repository** button in the UI (set `DEMO_REPO_PATH` env).
   → When running from `backend/`, use absolute path or set `DEMO_REPO_PATH`
 - Test execution (`runTests: true`) requires the target repo to have its own `node_modules`
 
+## Scan from the terminal
+
+```bash
+npm run scan -- demo-repository
+npm run scan -- . --fail-under 60 --sarif doctor-dev.sarif
+```
+
 ## Next Phase
-**Phase 6 — Polish + Demo Hardening**
-- Fix demo repository absolute path from UI
-- Add GitHub Actions CI file to demo repo
-- Final end-to-end demo recording
+- Python dependency checks (imports vs requirements / pyproject)
+- `.doctordevignore` to exclude folders such as `demo-repository/` from a self-scan
+- Persist analyses so badge and SARIF links survive a server restart

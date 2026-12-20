@@ -165,6 +165,7 @@ export async function analyzeEnvVars(
       {
         evidence: [`Used in: ${usedIn.slice(0, 3).join(', ')}`],
         whyDoctorDevBelievesThis: `Searched .env templates, docker/CI/deploy files, and ${docsText ? 'the documentation' : 'the README'} for "${name}".`,
+        fix: isService ? { label: 'Add to the template', language: 'dotenv', path: '.env.example', content: `# Read by ${usedIn[0]}\n${name}=${secret ? '' : '<value>'}` } : undefined,
       },
     ));
   }
@@ -253,7 +254,10 @@ export async function analyzePortsAndDocker(
           'Docker container runs as root',
           `The final stage of \`${df}\` has no non-root USER, so a compromised process has root inside the container.`,
           'Add `USER node` (or another unprivileged user) before CMD/ENTRYPOINT.',
-          { filePath: df, evidence: ['No non-root USER directive in the final stage'] },
+          { filePath: df, evidence: ['No non-root USER directive in the final stage'],
+            fix: { label: 'Run as an unprivileged user', language: 'dockerfile', path: df, content: /node/i.test(nonComment)
+              ? '# Official Node images ship a "node" user\nUSER node\nCMD ["node", "dist/server.js"]'
+              : 'RUN addgroup --system app && adduser --system --ingroup app app\nUSER app' } },
         ));
       }
     }

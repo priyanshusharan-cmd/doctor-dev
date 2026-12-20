@@ -34,7 +34,7 @@ export const api = {
   health: () =>
     request<{ status: string; service: string; version: string }>('/health'),
 
-  startAnalysis: (repositoryPath: string, opts?: { runTests?: boolean; generateTests?: boolean }) =>
+  startAnalysis: (repositoryPath: string, opts?: { runTests?: boolean; generateTests?: boolean; checkVulnerabilities?: boolean }) =>
     request<StartAnalysisResponse>('/analyze', {
       method: 'POST',
       body: JSON.stringify({ repositoryPath, ...opts }),
@@ -42,6 +42,10 @@ export const api = {
 
   getAnalysis: (analysisId: string) =>
     request<AnalysisPollResponse>(`/analysis/${analysisId}`),
+
+  /** URL of a server-side export: sarif, markdown, badge.json, or badge.svg */
+  exportUrl: (analysisId: string, format: 'sarif' | 'markdown' | 'badge.json' | 'badge.svg') =>
+    `${BASE}/analysis/${encodeURIComponent(analysisId)}/export/${format}`,
 
   listAnalyses: () =>
     request<AnalysisPollResponse[]>('/analyses'),

@@ -47,14 +47,15 @@ backend/src/
 
 ### Analysis Pipeline
 
-The pipeline runs in 6 stages:
+`services/pipeline.ts` (`runAnalysisPipeline`) is shared by the HTTP API and the CLI. It never touches the analysis store; the API wraps it with status updates and the CLI calls it inline.
 
-1. **Scanning** — fast-glob discovers all source, test, and config files
-2. **Analyzing code** — ts-morph extracts symbols and routes via AST
-3. **Analyzing tests** — an import graph is built from every source and test file; each production file is mapped to the tests that load it (directly, indirectly, or by name/URL), and untested files and routes become gaps
-4. **Analyzing config** — env vars, Docker, CI, and README are inspected
-5. **Prioritizing** — gaps + issues are ranked; the health score is computed with every deduction recorded as a factor (see "How the score works" in the README)
-6. **Complete** — result stored in memory; frontend receives it on next poll
+0. **Config** — `.doctordev.json` is validated with zod; `ignore` globs are removed from every file list, `disable` drops categories after analysis. An invalid file becomes a warning.
+1. **Scanning** — fast-glob discovers all source, test, and config files. `git log` (no shell, `--relative -- .`) starts in parallel.
+2. **Analyzing code** — ts-morph extracts symbols, routes, and the cyclomatic complexity of every function (`complexity.ts`)
+3. **Analyzing tests** — an import graph maps each production file to the tests that load it; untested files and routes become gaps. Git history then ranks hotspots (churn × importance × complexity × missing evidence), raises the severity of untested hotspots, and yields the bus factor and change coupling (`teamHistory.ts`, author names hashed on read)
+4. **Analyzing config** — env vars, Docker, CI, README, secrets (`configDoctor.ts`), dependencies and lockfiles (`dependencyAnalyzer.ts`, `lockfileAnalyzer.ts`), GitHub Actions (`workflowSecurity.ts`), committed `.only`/skipped tests (`testHygiene.ts`), and — only when asked — osv.dev advisories (`vulnerabilities.ts`)
+5. **Prioritizing** — gaps + issues are ranked; the health score is computed with every deduction recorded as a factor (see "How the score works" in the README). The API compares the result with the previous scan of the same repository (`compare.ts`); the CLI does the same with `--baseline`
+6. **Complete** — the result is stored in memory (API) or rendered and exported (CLI: terminal, JSON, Markdown, SARIF, badge, GitHub annotations)
 
 Each stage updates the `Analysis.status` field, which the frontend reads via polling. Stages after scanning are isolated: if one fails, it is skipped, recorded in `result.warnings`, and shown in the UI instead of failing the whole analysis.
 

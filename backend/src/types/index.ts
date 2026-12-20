@@ -103,6 +103,8 @@ export interface CodeSymbol {
   importanceReasons: string[];
   isAsync: boolean;
   paramCount: number;
+  /** Cyclomatic complexity (JavaScript/TypeScript functions only) */
+  complexity?: number;
 }
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
@@ -258,7 +260,25 @@ export type IssueCategory =
   | 'ci'
   | 'documentation'
   | 'scripts'
-  | 'security';
+  | 'security'
+  | 'dependencies'
+  | 'supply_chain'
+  | 'tests';
+
+/** A copy-paste remedy for an issue: a command to run, a snippet, or a whole file. */
+export interface QuickFix {
+  label: string;
+  language: 'bash' | 'yaml' | 'dotenv' | 'json' | 'dockerfile' | 'text';
+  content: string;
+  /** File the content belongs in, when it is a file or snippet */
+  path?: string;
+}
+
+/** Categories scored under the testing dimension rather than configuration. */
+export const TESTING_CATEGORIES: ReadonlySet<IssueCategory> = new Set<IssueCategory>(['tests']);
+
+/** Categories scored under the security dimension rather than configuration. */
+export const SECURITY_CATEGORIES: ReadonlySet<IssueCategory> = new Set<IssueCategory>(['security', 'supply_chain']);
 
 export interface ConfigIssue {
   id: string;
@@ -272,6 +292,8 @@ export interface ConfigIssue {
   line?: number;
   evidence: string[];
   recommendedFix: string;
+  /** Copy-paste remedy shown with the issue */
+  fix?: QuickFix;
   affectedFiles?: string[];
   whyDoctorDevBelievesThis?: string;
   whyUncertain?: string;
@@ -325,6 +347,165 @@ export interface ConfigHealth {
   hasEnvExample: boolean;
   hasDotenv: boolean;
   summary: string;
+}
+
+// ─── Dependency Health ────────────────────────────────────────────────────────
+
+/** A package imported by code but not declared where the importing file can rely on it. */
+export interface DependencyProblem {
+  name: string;
+  /** package.json that should declare it (repo-relative) */
+  manifest: string;
+  /** Files that import it (repo-relative, first few) */
+  files: string[];
+  /** Production code imports it (rather than tests or tooling only) */
+  inProduction: boolean;
+}
+
+export interface DependencyReport {
+  /** package.json files analysed (repo-relative) */
+  manifests: string[];
+  declared: number;
+  /** Imported but declared nowhere the importing file can see */
+  unlisted: DependencyProblem[];
+  /** Production code of an unbundled package imports a devDependency */
+  devOnlyInProduction: DependencyProblem[];
+  /** Runtime dependencies nothing appears to use */
+  unused: Array<{ name: string; manifest: string }>;
+  /** Lockfiles found (repo-relative) */
+  lockfiles: string[];
+}
+
+// ─── Workflow Security ────────────────────────────────────────────────────────
+
+export interface WorkflowReport {
+  workflows: string[];
+  /** `uses:` references to actions outside actions/* and github/* */
+  thirdPartyActions: number;
+  /** Of those, pinned to a full commit SHA */
+  pinnedActions: number;
+  /** Workflows that set `permissions:` at the top level */
+  workflowsWithPermissions: number;
+  hasDependencyUpdateTool: boolean;
+}
+
+// ─── Change Hotspots ──────────────────────────────────────────────────────────
+
+/** A production file that changes often; risky when tests do not cover it. */
+export interface ChangeHotspot {
+  filePath: string;
+  /** Commits touching the file in the analysed history */
+  commits: number;
+  /** Distinct authors (count only — names are never stored) */
+  authors: number;
+  lastChanged: string;
+  importance: SymbolImportance;
+  coverageStatus: CoverageStatus;
+  /** Highest cyclomatic complexity of a function in the file, when known */
+  complexity?: number;
+  /** 0–1: change frequency × importance × complexity × missing test evidence */
+  risk: number;
+}
+
+/** How concentrated knowledge of the code is (truck factor). Counts only: author names are never stored. */
+export interface KnowledgeRisk {
+  /** Fewest authors whose departure leaves over half the files without a remaining main author */
+  busFactor: number;
+  authors: number;
+  filesAnalyzed: number;
+  /** Frequently changed production files only one person has touched */
+  soloHotFiles: Array<{ filePath: string; commits: number }>;
+}
+
+/** Two files that keep changing in the same commits (code-maat's temporal coupling). */
+export interface ChangeCoupling {
+  a: string;
+  b: string;
+  /** Commits that changed both */
+  together: number;
+  /** together ÷ average commits of the two files, 0–1 */
+  degree: number;
+  /** Neither file imports the other: the dependency is invisible in the code */
+  hidden: boolean;
+}
+
+export interface GitActivity {
+  commitsAnalyzed: number;
+  firstCommitDate?: string;
+  lastCommitDate?: string;
+  /** History was cut short (shallow clone or commit limit) */
+  truncated: boolean;
+}
+
+// ─── Test hygiene, vulnerabilities, config, comparison ───────────────────────
+
+export interface TestHygieneReport {
+  focused: Array<{ file: string; line: number }>;
+  skipped: number;
+  skippedFiles: string[];
+}
+
+export interface VulnerablePackage {
+  name: string;
+  version: string;
+  ecosystem: string;
+  /** Declared directly in a manifest, rather than pulled in by another package */
+  direct: boolean;
+  /** Installed only for development; scored one level lower */
+  dev: boolean;
+  severity: IssueSeverity;
+  ids: string[];
+  summaries: string[];
+  fixedIn?: string;
+}
+
+export interface VulnerabilityReport {
+  /** False when the scan was not requested */
+  checked: boolean;
+  source: 'osv.dev';
+  lockfiles: string[];
+  packagesScanned: number;
+  vulnerable: VulnerablePackage[];
+  /** Set when the database could not be reached; findings are then incomplete */
+  error?: string;
+}
+
+/** `.doctordev.json` at the repository root. */
+export interface DoctorDevConfig {
+  ignore?: string[];
+  /** Categories (`supply_chain`), gap kinds (`testing/no_test`), or `testing` to switch off */
+  disable?: string[];
+  failUnder?: number;
+  failOn?: 'critical' | 'high' | 'medium' | 'low';
+  vulnerabilities?: boolean;
+}
+
+export interface AppliedConfig {
+  file: string;
+  ignore: string[];
+  disable: string[];
+  /** Findings removed by ignore and disable */
+  suppressed: number;
+}
+
+export interface FindingRef {
+  key: string;
+  kind: 'issue' | 'gap';
+  title: string;
+  severity: IssueSeverity;
+  filePath?: string;
+}
+
+/** What changed since an earlier scan of the same repository. */
+export interface ScanComparison {
+  previousScannedAt: string;
+  scoreBefore: number;
+  gradeBefore: HealthScore['grade'];
+  scoreAfter: number;
+  gradeAfter: HealthScore['grade'];
+  newFindings: FindingRef[];
+  fixedFindings: FindingRef[];
+  unchanged: number;
 }
 
 // ─── Health Score ─────────────────────────────────────────────────────────────
@@ -398,6 +579,17 @@ export interface AnalysisResult {
   healthScore: HealthScore;
   testRunResult?: TestRunResult;
   testEvidence?: TestEvidenceSummary;
+  dependencyReport?: DependencyReport;
+  workflowReport?: WorkflowReport;
+  /** Frequently changed production files, riskiest first */
+  hotspots?: ChangeHotspot[];
+  gitActivity?: GitActivity;
+  knowledge?: KnowledgeRisk;
+  coupling?: ChangeCoupling[];
+  testHygiene?: TestHygieneReport;
+  vulnerabilityReport?: VulnerabilityReport;
+  config?: AppliedConfig;
+  comparison?: ScanComparison;
   /** Non-fatal problems hit during analysis (a stage that failed and was skipped) */
   warnings?: string[];
   scannedAt: string;
@@ -409,6 +601,7 @@ export interface AnalyzeRequest {
   repositoryPath: string;
   runTests?: boolean;
   generateTests?: boolean;
+  checkVulnerabilities?: boolean;
 }
 
 export interface ApiError {

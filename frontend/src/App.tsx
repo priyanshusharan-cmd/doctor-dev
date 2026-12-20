@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import Header from './components/Header';
-import RepoSelector from './components/RepoSelector';
+import RepoSelector, { type AnalyzeOptions } from './components/RepoSelector';
 import AnalysisProgress from './components/AnalysisProgress';
 import EmptyDashboard from './pages/EmptyDashboard';
 import OverviewPage from './pages/OverviewPage';
@@ -13,6 +13,14 @@ import { api } from './api/client';
 import type { ActiveTab, AnalysisStatus, AnalysisResult } from './types';
 
 const MAX_POLL_FAILURES = 4;
+const TABS: ActiveTab[] = ['overview', 'testing', 'configuration', 'validation', 'report'];
+
+/** Report state lives in the URL (?analysis=…&tab=…) so a refresh or a shared link reopens it. */
+function readUrlState(): { analysis: string | null; tab: ActiveTab | null } {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab') as ActiveTab | null;
+  return { analysis: params.get('analysis'), tab: tab && TABS.includes(tab) ? tab : null };
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -73,10 +81,25 @@ export default function App() {
 
   useEffect(() => () => stopPolling(), [stopPolling]);
 
-  async function handleAnalyze(
-    repositoryPath: string,
-    opts: { runTests: boolean; generateTests: boolean }
-  ) {
+  // Open the report named in the URL once, on first load
+  const initialUrl = useRef(readUrlState());
+  useEffect(() => {
+    if (initialUrl.current.analysis) void handleLoadAnalysis(initialUrl.current.analysis, initialUrl.current.tab ?? 'overview');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the URL in step with what is on screen
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (analysisId) params.set('analysis', analysisId);
+    if (analysisId && activeTab !== 'overview') params.set('tab', activeTab);
+    const next = params.toString() ? `?${params}` : window.location.pathname;
+    if (next !== window.location.search && !(next === window.location.pathname && !window.location.search)) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [analysisId, activeTab]);
+
+  async function handleAnalyze(repositoryPath: string, opts: AnalyzeOptions) {
     setError(null);
     setResult(null);
     setActiveTab('overview');
@@ -97,10 +120,10 @@ export default function App() {
   }
 
   async function handleDemo() {
-    await handleAnalyze('./demo-repository', { runTests: false, generateTests: true });
+    await handleAnalyze('./demo-repository', { runTests: false, generateTests: true, checkVulnerabilities: false });
   }
 
-  async function handleLoadAnalysis(id: string) {
+  async function handleLoadAnalysis(id: string, tab: ActiveTab = 'overview') {
     stopPolling();
     activeIdRef.current = id;
     setError(null);
@@ -114,7 +137,7 @@ export default function App() {
       
       if (data.status === 'complete' && data.result) {
         setResult(data.result);
-        setActiveTab('overview');
+        setActiveTab(tab);
       } else if (data.status === 'pending' || data.status === 'scanning' || data.status === 'analyzing_code' || data.status === 'analyzing_tests' || data.status === 'analyzing_config' || data.status === 'prioritizing') {
         startPolling(data.id);
       }
@@ -160,6 +183,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 nb-btn">Skip to content</a>
       <Header 
         activeTab={activeTab} 
         onTabChange={setActiveTab} 
@@ -172,23 +196,20 @@ export default function App() {
         onClose={() => setHistoryOpen(false)}
         onSelect={handleLoadAnalysis}
       />
-      <main className="flex-1 max-w-screen-xl mx-auto w-full px-6 py-6 space-y-5">
+      <main id="main" className="flex-1 max-w-screen-xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <RepoSelector
           onAnalyze={handleAnalyze}
           onDemo={handleDemo}
-          onHistoryClick={() => setHistoryOpen(true)}
           isLoading={isRunning || isStarting}
           error={error}
+          compact={hasResult}
         />
         <div>{renderContent()}</div>
       </main>
-      <footer className="border-t border-gray-800/40 py-4 mt-8">
-        <div className="max-w-screen-xl mx-auto px-6 flex items-center justify-between text-xs text-gray-700">
-          <span>Doctor Dev · Repository Health Checker</span>
-          <a href="https://github.com/priyanshusharan-cmd/doctor-dev" target="_blank" rel="noopener noreferrer"
-            className="hover:text-gray-400 transition-colors">
-            GitHub
-          </a>
+      <footer className="border-t-3 border-ink bg-card mt-10 no-print">
+        <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-ink">
+          <span>Doctor Dev · find what will break before your users do</span>
+          <a href="https://github.com/priyanshusharan-cmd/doctor-dev" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
         </div>
       </footer>
     </div>

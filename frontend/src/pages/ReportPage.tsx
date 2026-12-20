@@ -1,9 +1,11 @@
 import type { AnalysisResult } from '../types';
-import { gradeColor, severityBadgeClass } from '../lib/utils';
-import { Shield, Download, Clock, TrendingUp, FlaskConical, Settings2, Trophy, FileText } from 'lucide-react';
-import HealthScoreCard from '../components/HealthScoreCard';
+import { severityBadgeClass } from '../lib/utils';
+import { Download, Clock, FlaskConical, Settings2, FileText, Printer, Siren, ArrowRight } from 'lucide-react';
+import HealthScoreCard, { GradeStamp } from '../components/HealthScoreCard';
+import { SectionHeading, Stat } from '../components/ui';
 import ScoreBreakdown from '../components/ScoreBreakdown';
-import { useEffect, useState } from 'react';
+import CiIntegrationCard from '../components/CiIntegrationCard';
+import InlineCode from '../components/InlineCode';
 
 interface Props { result: AnalysisResult }
 
@@ -22,20 +24,6 @@ function downloadFile(content: string, type: string, fileName: string): void {
 /** Package names like "@scope/pkg" or "owner/repo" are not valid in file names. */
 function safeFileName(name: string): string {
   return name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'repository';
-}
-
-function SummaryItem({ label, value, color = 'text-white' }: { label: string; value: number; color?: string }) {
-  const [animated, setAnimated] = useState(0);
-  useEffect(() => {
-    const t = setTimeout(() => setAnimated(value), 150);
-    return () => clearTimeout(t);
-  }, [value]);
-  return (
-    <div className="text-center p-4 rounded-xl bg-gray-800/30 border border-gray-700/30">
-      <p className={`text-3xl font-black tabular-nums ${color}`} style={{ transition: 'all 0.5s' }}>{animated}</p>
-      <p className="text-xs text-gray-500 mt-1 font-medium">{label}</p>
-    </div>
-  );
 }
 
 export default function ReportPage({ result }: Props) {
@@ -106,6 +94,28 @@ export default function ReportPage({ result }: Props) {
       ),
       `---`,
       ``,
+      ...(result.hotspots && result.hotspots.length > 0 && result.gitActivity ? [
+        `## 🔥 Change hotspots (last ${result.gitActivity.commitsAnalyzed} commits)`,
+        ``,
+        `| File | Commits | Authors | Tests |`,
+        `|------|:-:|:-:|------|`,
+        ...result.hotspots.slice(0, 10).map((h) => `| \`${h.filePath}\` | ${h.commits} | ${h.authors} | ${h.coverageStatus.replace(/_/g, ' ').toLowerCase()} |`),
+        ``,
+        `---`,
+        ``,
+      ] : []),
+      ...(result.dependencyReport && result.dependencyReport.manifests.length > 0 ? [
+        `## 📦 Dependencies`,
+        ``,
+        `- **Declared:** ${result.dependencyReport.declared} across ${result.dependencyReport.manifests.length} package.json file(s)`,
+        `- **Imported but not declared:** ${result.dependencyReport.unlisted.map((p) => `\`${p.name}\``).join(', ') || 'none'}`,
+        `- **devDependencies used by runtime code:** ${result.dependencyReport.devOnlyInProduction.map((p) => `\`${p.name}\``).join(', ') || 'none'}`,
+        `- **Possibly unused:** ${result.dependencyReport.unused.map((u) => `\`${u.name}\``).join(', ') || 'none'}`,
+        `- **Lockfiles:** ${result.dependencyReport.lockfiles.join(', ') || 'none'}`,
+        ``,
+        `---`,
+        ``,
+      ] : []),
       `## 🚨 Priority Findings`,
       ``,
       ...priorityFindings.map((f) =>
@@ -122,161 +132,93 @@ export default function ReportPage({ result }: Props) {
 
   const criticalCount = priorityFindings.filter((f) => f.level === 'critical').length;
   const highCount = priorityFindings.filter((f) => f.level === 'high').length;
+  const issues = configHealth.issues.filter((i) => i.severity !== 'info');
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Report header */}
-      <div className="relative overflow-hidden rounded-2xl border border-gray-800/60 p-6"
-        style={{ background: 'linear-gradient(135deg, rgba(17,24,39,0.9), rgba(11,17,32,0.95))' }}>
-        <div className="absolute inset-0 bg-grid opacity-30" />
-        <div className="absolute top-0 right-0 w-64 h-64 opacity-5 blur-3xl rounded-full"
-          style={{ background: 'radial-gradient(circle, #3b82f6, transparent)' }} />
-        <div className="relative flex items-start justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl border border-blue-800/40 bg-blue-950/30 flex items-center justify-center">
-              <Shield className="w-6 h-6 text-blue-400" />
-            </div>
-            <div>
-              <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-0.5">Doctor Dev Health Report</p>
-              <h2 className="text-xl font-black text-white">{meta.name}</h2>
-              <div className="flex items-center gap-2 mt-1 text-xs text-gray-600">
-                <Clock className="w-3 h-3" />
-                <span>{new Date(result.scannedAt).toLocaleString()}</span>
-                <span className="text-gray-800">·</span>
-                <FileText className="w-3 h-3" />
-                <span>ID: {result.analysisId.slice(0, 8)}</span>
-              </div>
-            </div>
+    <div className="space-y-8 nb-rise">
+      <section className="nb-card">
+        <div className="nb-band bg-med flex-wrap gap-y-2">
+          <FileText className="w-5 h-5" strokeWidth={2.5} />
+          <div className="min-w-0">
+            <p className="nb-label">Health report</p>
+            <h2 className="text-2xl font-black tracking-tight truncate">{meta.name}</h2>
           </div>
-          <div className="flex gap-2">
-            <button id="download-md" onClick={downloadMarkdown} className="btn-secondary text-xs">
-              <Download className="w-3.5 h-3.5" /> Markdown
-            </button>
-            <button id="download-json" onClick={downloadJson} className="btn-secondary text-xs">
-              <Download className="w-3.5 h-3.5" /> JSON
-            </button>
-            <button onClick={() => window.print()} className="btn-primary text-xs">
-              <Download className="w-3.5 h-3.5" /> Save PDF
-            </button>
+          <div className="ml-auto flex flex-wrap gap-2 no-print">
+            <button id="download-md" onClick={downloadMarkdown} className="nb-btn nb-btn-sm"><Download className="w-3.5 h-3.5" strokeWidth={2.5} /> Markdown</button>
+            <button id="download-json" onClick={downloadJson} className="nb-btn nb-btn-sm"><Download className="w-3.5 h-3.5" strokeWidth={2.5} /> JSON</button>
+            <button onClick={() => window.print()} className="nb-btn nb-btn-sm bg-act"><Printer className="w-3.5 h-3.5" strokeWidth={2.5} /> Save as PDF</button>
           </div>
         </div>
-      </div>
+        <p className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-muted">
+          <Clock className="w-3.5 h-3.5" strokeWidth={2.5} />{new Date(result.scannedAt).toLocaleString()} · analysis {result.analysisId.slice(0, 8)}
+        </p>
+      </section>
 
-      {/* Score + summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <div className="lg:col-span-2"><HealthScoreCard score={healthScore} /></div>
-        <div className="lg:col-span-3 card rounded-2xl">
-          <h3 className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-4">Findings Summary</h3>
-          <div className="grid grid-cols-3 gap-3 mb-4">
-            <SummaryItem label="Testing gaps" value={testGaps.length} color={testGaps.length > 5 ? 'text-orange-400' : 'text-white'} />
-            <SummaryItem label="Config issues" value={configHealth.issues.length} color={configHealth.issues.length > 3 ? 'text-yellow-400' : 'text-white'} />
-            <SummaryItem label="Critical risks" value={criticalCount} color={criticalCount > 0 ? 'text-red-400' : 'text-green-400'} />
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <SummaryItem label="Test files" value={testProfile.totalTestFiles} color="text-purple-400" />
-            <SummaryItem label="Test cases" value={testProfile.totalTestCount} color="text-purple-300" />
-            <SummaryItem label="High risks" value={highCount} color={highCount > 0 ? 'text-orange-400' : 'text-green-400'} />
-          </div>
+        <div className="lg:col-span-3 grid grid-cols-2 sm:grid-cols-3 gap-4 content-start">
+          <Stat label="Testing gaps" value={testGaps.length} fill={testGaps.length > 5 ? 'bg-high' : 'bg-card'} />
+          <Stat label="Issues" value={issues.length} fill={issues.length > 3 ? 'bg-med' : 'bg-card'} />
+          <Stat label="Critical risks" value={criticalCount} fill={criticalCount > 0 ? 'bg-crit' : 'bg-ok'} />
+          <Stat label="Test files" value={testProfile.totalTestFiles} fill="bg-pilot" />
+          <Stat label="Test cases" value={testProfile.totalTestCount} fill="bg-pilot" />
+          <Stat label="High risks" value={highCount} fill={highCount > 0 ? 'bg-high' : 'bg-ok'} />
         </div>
       </div>
 
-      <ScoreBreakdown score={healthScore} />
+      <CiIntegrationCard analysisId={result.analysisId} score={healthScore}
+        fileStem={`doctor-dev-${safeFileName(meta.name)}-${new Date().toISOString().split('T')[0]}`} />
 
-      {/* Test health section */}
-      {testGaps.length > 0 && (
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <FlaskConical className="w-4 h-4 text-purple-400" />
-            <h3 className="text-sm font-bold text-gray-200">TestPilot Findings</h3>
-            <span className="text-xs text-gray-600">{testGaps.length} gaps</span>
-          </div>
-          <div className="card rounded-2xl divide-y divide-gray-800/50">
-            {testGaps.slice(0, 10).map((g) => (
-              <div key={g.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                <span className={`mt-0.5 flex-shrink-0 ${severityBadgeClass(g.severity)}`}>{g.severity.toUpperCase()}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-200">{g.title}</p>
-                  <p className="text-xs text-gray-500 mt-0.5 truncate font-mono">{g.filePath}</p>
-                </div>
-              </div>
-            ))}
-            {testGaps.length > 10 && (
-              <p className="text-xs text-gray-600 pt-3">… and {testGaps.length - 10} more. Download the full report.</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Config health section */}
-      {configHealth.issues.length > 0 && (
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <Settings2 className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-bold text-gray-200">ConfigDoctor Findings</h3>
-            <span className="text-xs text-gray-600">{configHealth.issues.length} issues</span>
-          </div>
-          <div className="card rounded-2xl divide-y divide-gray-800/50">
-            {configHealth.issues.slice(0, 10).map((i) => (
-              <div key={i.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                <span className={`mt-0.5 flex-shrink-0 ${severityBadgeClass(i.severity)}`}>{i.severity.toUpperCase()}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-200">{i.title}</p>
-                  <p className="text-xs text-gray-500 mt-0.5 leading-relaxed line-clamp-1">{i.recommendedFix}</p>
-                </div>
-              </div>
-            ))}
-            {configHealth.issues.length > 10 && (
-              <p className="text-xs text-gray-600 pt-3">… and {configHealth.issues.length - 10} more. Download the full report.</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Priority findings */}
       {priorityFindings.length > 0 && (
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <TrendingUp className="w-4 h-4 text-orange-400" />
-            <h3 className="text-sm font-bold text-gray-200">Prioritised Findings</h3>
-          </div>
-          <div className="space-y-2">
+        <section>
+          <SectionHeading Icon={Siren} title="Prioritised findings" count={priorityFindings.length} tone="bg-crit" />
+          <div className="space-y-3">
             {priorityFindings.map((f) => (
-              <div key={f.id} className="card rounded-xl flex items-start gap-4">
-                <div className="mt-0.5"><span className={severityBadgeClass(f.level)}>{f.level.toUpperCase()}</span></div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-100 mb-1">{f.title}</p>
-                  <p className="text-xs text-gray-400 leading-relaxed mb-2">{f.description}</p>
-                  <div className="p-2.5 rounded-lg border border-blue-900/30 bg-blue-950/10">
-                    <p className="text-xs text-gray-500 font-medium mb-0.5">Recommendation</p>
-                    <p className="text-xs text-gray-300 leading-relaxed">{f.recommendation}</p>
-                  </div>
-                  <p className="text-xs text-gray-700 mt-2">Impact: {f.estimatedImpact}</p>
+              <div key={f.id} className="nb-card p-4">
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span className={severityBadgeClass(f.level)}>{f.level}</span>
+                  <h4 className="text-base font-extrabold"><InlineCode text={f.title} /></h4>
                 </div>
+                <p className="text-sm leading-relaxed"><InlineCode text={f.description} /></p>
+                <p className="flex items-start gap-2 mt-2 text-sm font-bold"><ArrowRight className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={3} /><InlineCode text={f.recommendation} /></p>
+                <p className="text-xs text-muted mt-1.5">Impact: {f.estimatedImpact}</p>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Final grade */}
-      <div className="relative overflow-hidden rounded-2xl border border-gray-800/60 p-8 text-center"
-        style={{ background: 'linear-gradient(135deg, rgba(17,24,39,0.9), rgba(11,17,32,0.95))' }}>
-        <div className="absolute inset-0 bg-grid opacity-30" />
-        <div className="relative">
-          <div className="flex items-center justify-center gap-2 mb-3">
-            <Trophy className="w-5 h-5 text-yellow-500" />
-            <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Final Grade</p>
-          </div>
-          <p className={`text-[6rem] font-black leading-none tabular-nums ${gradeColor(healthScore.grade)}`}
-            style={{ textShadow: `0 0 60px currentColor` }}>
-            {healthScore.grade}
-          </p>
-          <p className="text-sm text-gray-500 mt-2">Overall score: <span className="text-white font-bold">{healthScore.overall}/100</span></p>
-          <p className="text-xs text-gray-700 mt-4">
-            Doctor Dev · Repository Health Checker
-          </p>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {[
+          { title: 'TestPilot findings', Icon: FlaskConical, tone: 'bg-pilot', rows: testGaps.slice(0, 10).map((g) => ({ id: g.id, sev: g.severity, title: g.title, sub: g.filePath })), total: testGaps.length },
+          { title: 'ConfigDoctor findings', Icon: Settings2, tone: 'bg-info', rows: issues.slice(0, 10).map((i) => ({ id: i.id, sev: i.severity, title: i.title, sub: i.filePath ?? i.recommendedFix })), total: issues.length },
+        ].map(({ title, Icon, tone, rows, total }) => (
+          <section key={title}>
+            <SectionHeading Icon={Icon} title={title} count={total} tone={tone} />
+            <div className="nb-card divide-y-2 divide-ink/10">
+              {rows.length === 0 ? <p className="p-4 text-sm font-bold">Nothing found.</p> : rows.map((r) => (
+                <div key={r.id} className="flex items-start gap-3 px-4 py-2.5">
+                  <span className={`${severityBadgeClass(r.sev)} mt-0.5`}>{r.sev}</span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-snug"><InlineCode text={r.title} /></p>
+                    <p className="text-xs font-mono text-muted truncate mt-0.5">{r.sub}</p>
+                  </div>
+                </div>
+              ))}
+              {total > rows.length && <p className="px-4 py-2 text-xs font-bold text-muted">+{total - rows.length} more in the full Markdown or JSON report</p>}
+            </div>
+          </section>
+        ))}
       </div>
+
+      <section className="nb-card flex flex-col sm:flex-row items-center gap-8 p-8">
+        <GradeStamp grade={healthScore.grade} size="xl" />
+        <div>
+          <p className="nb-label">Final grade</p>
+          <p className="text-5xl font-black tracking-tightest tabular mt-1">{healthScore.overall}<span className="text-2xl text-muted">/100</span></p>
+          <p className="text-sm mt-2 max-w-[48ch]">Every point is explained under “Why this score” on the Overview, and every finding links to its evidence.</p>
+        </div>
+      </section>
     </div>
   );
 }

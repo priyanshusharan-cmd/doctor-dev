@@ -19,48 +19,65 @@ export const ISSUE_CATEGORY_LABELS: Record<string, string> = {
   documentation: 'Documentation',
   scripts:       'Scripts',
   security:      'Security',
+  dependencies:  'Dependencies',
+  supply_chain:  'Supply chain',
+  tests:         'Test hygiene',
+};
+
+/** True for files with no test evidence (the statuses the score treats as untested). */
+export function isUntested(status: string): boolean {
+  return status === 'NOT_TESTED' || status === 'NOT_ENOUGH_EVIDENCE';
+}
+
+export const COVERAGE_STATUS_LABELS: Record<string, string> = {
+  DIRECTLY_TESTED:     'Tested',
+  INDIRECTLY_TESTED:   'Tested indirectly',
+  PARTIALLY_TESTED:    'Referenced by name',
+  NOT_ENOUGH_EVIDENCE: 'No evidence',
+  NOT_TESTED:          'No tests',
 };
 
 type Severity = GapSeverity | IssueSeverity | FindingLevel;
 
 export function severityBadgeClass(s: Severity): string {
   switch (s) {
-    case 'critical': return 'badge-critical';
-    case 'high':     return 'badge-high';
-    case 'medium':   return 'badge-medium';
-    case 'low':      return 'badge-low';
-    case 'info':     return 'badge-info';
-    default:         return 'badge-low';
+    case 'critical': return 'nb-badge-critical';
+    case 'high':     return 'nb-badge-high';
+    case 'medium':   return 'nb-badge-medium';
+    case 'info':     return 'nb-badge-info';
+    default:         return 'nb-badge-low';
   }
 }
 
-export function severityBorderClass(s: Severity): string {
+/** Flat fill for a severity (cards, meters, stripes). */
+export function severityFill(s: Severity): string {
   switch (s) {
-    case 'critical': return 'border-l-red-500';
-    case 'high':     return 'border-l-orange-500';
-    case 'medium':   return 'border-l-yellow-500';
-    case 'low':      return 'border-l-gray-600';
-    case 'info':     return 'border-l-blue-500';
-    default:         return 'border-l-gray-600';
+    case 'critical': return 'bg-crit';
+    case 'high':     return 'bg-high';
+    case 'medium':   return 'bg-med';
+    case 'info':     return 'bg-info';
+    default:         return 'bg-card';
   }
 }
 
-export function gradeColor(grade: HealthScore['grade']): string {
+/** Fill colour for a grade: the stamp, the badge, and the score meters share it. */
+export function gradeFill(grade: HealthScore['grade']): string {
   switch (grade) {
-    case 'A': return 'text-green-400';
-    case 'B': return 'text-blue-400';
-    case 'C': return 'text-yellow-400';
-    case 'D': return 'text-orange-400';
-    case 'F': return 'text-red-400';
+    case 'A': return 'bg-ok';
+    case 'B': return 'bg-info';
+    case 'C': return 'bg-med';
+    case 'D': return 'bg-high';
+    case 'F': return 'bg-crit';
   }
 }
 
-export function scoreBarColor(score: number): string {
-  if (score >= 80) return 'bg-green-500';
-  if (score >= 60) return 'bg-blue-500';
-  if (score >= 40) return 'bg-yellow-500';
-  if (score >= 20) return 'bg-orange-500';
-  return 'bg-red-500';
+/** Fill for a 0–100 score, on the same scale as grades. */
+export function scoreFill(score: number): string {
+  if (score >= 90) return 'bg-ok';
+  if (score >= 80) return 'bg-info';
+  if (score >= 70) return 'bg-med';
+  if (score >= 60) return 'bg-high';
+  return 'bg-crit';
 }
 
 export function shortPath(p: string, segments = 3): string {

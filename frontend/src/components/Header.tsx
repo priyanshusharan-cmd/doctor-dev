@@ -1,12 +1,12 @@
-import { Activity, Microscope, Settings2, Clock } from 'lucide-react';
+import { Activity, FlaskConical, Settings2, LayoutGrid, ShieldCheck, FileText, Clock } from 'lucide-react';
 import type { ActiveTab } from '../types';
 
-const TABS: { id: ActiveTab; label: string; icon?: React.ReactNode }[] = [
-  { id: 'overview',      label: 'Overview' },
-  { id: 'testing',       label: 'TestPilot' },
-  { id: 'configuration', label: 'ConfigDoctor' },
-  { id: 'validation',    label: 'Validation' },
-  { id: 'report',        label: 'Report' },
+const TABS: { id: ActiveTab; label: string; Icon: typeof Activity }[] = [
+  { id: 'overview',      label: 'Overview',     Icon: LayoutGrid },
+  { id: 'testing',       label: 'TestPilot',    Icon: FlaskConical },
+  { id: 'configuration', label: 'ConfigDoctor', Icon: Settings2 },
+  { id: 'validation',    label: 'Validation',   Icon: ShieldCheck },
+  { id: 'report',        label: 'Report',       Icon: FileText },
 ];
 
 interface Props {
@@ -19,61 +19,51 @@ interface Props {
 
 export default function Header({ activeTab, onTabChange, hasResult, onHistoryClick, onLogoClick }: Props) {
   return (
-    <header className="border-b border-gray-800/60 sticky top-0 z-40" style={{ background: 'rgba(8, 11, 18, 0.9)', backdropFilter: 'blur(20px)' }}>
-      <div className="max-w-screen-xl mx-auto px-6">
-        {/* Top bar */}
-        <div className="flex items-center justify-between h-14">
-          <div className="flex items-center gap-3">
-            <button onClick={onLogoClick} className="flex items-center gap-3 text-left">
-              <div className="relative w-8 h-8 flex-shrink-0">
-                <div className="absolute inset-0 rounded-lg bg-blue-600 opacity-20 blur-md" />
-                <div className="relative w-8 h-8 rounded-lg flex items-center justify-center"
-                  style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', boxShadow: '0 0 12px rgba(37, 99, 235, 0.5)' }}>
-                  <Activity className="w-4 h-4 text-white" strokeWidth={2.5} />
-                </div>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <span className="text-white font-bold text-base tracking-tight">
-                  Doctor<span className="text-gradient-blue">Dev</span>
-                </span>
-                <span className="hidden sm:flex items-center gap-1.5 text-xs text-gray-600 font-medium mt-0.5">
-                  <span className="w-1 h-1 rounded-full bg-gray-700" />
-                  Repository Health Checker
-                </span>
-              </div>
-            </button>
-          </div>
+    <header className="sticky top-0 z-40 bg-paper border-b-3 border-ink no-print">
+      <div className="max-w-screen-xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between gap-4 h-16">
+          <button onClick={onLogoClick} className="flex items-center gap-3 text-left focus-visible:outline-offset-4" aria-label="Doctor Dev home">
+            <span className="w-10 h-10 bg-act border-3 border-ink shadow-nb-sm flex items-center justify-center">
+              <Activity className="w-5 h-5 text-ink" strokeWidth={3} />
+            </span>
+            <span className="leading-none">
+              <span className="block text-xl font-black tracking-tightest text-ink">DOCTOR DEV</span>
+              <span className="hidden sm:block text-[11px] font-bold uppercase tracking-[0.1em] text-muted mt-1">Repository health checker</span>
+            </span>
+          </button>
 
           <div className="flex items-center gap-3">
             {hasResult && (
-              <div className="hidden sm:flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
-                <span className="pulse-dot-green" />
-                Analysis ready
-              </div>
+              <span className="hidden md:inline-flex nb-chip bg-ok">
+                <span className="w-2 h-2 bg-ink" aria-hidden="true" />
+                Report ready
+              </span>
             )}
+            <button type="button" onClick={onHistoryClick} className="nb-btn nb-btn-sm">
+              <Clock className="w-3.5 h-3.5" strokeWidth={2.5} />
+              History
+            </button>
           </div>
         </div>
 
-        {/* Nav tabs */}
         {hasResult && (
-          <nav className="flex gap-0.5 -mb-px overflow-x-auto scrollbar-hide animate-in fade-in slide-in-from-top-1 duration-300">
-            {TABS.map((tab) => {
-              const isActive = tab.id === activeTab;
+          <nav className="flex gap-2 pb-3 overflow-x-auto" aria-label="Report sections">
+            {TABS.map(({ id, label, Icon }) => {
+              const isActive = id === activeTab;
               return (
                 <button
-                  key={tab.id}
-                  id={`tab-${tab.id}`}
-                  onClick={() => onTabChange(tab.id)}
-                  className={[
-                    'flex items-center gap-1.5 px-4 py-3 text-sm font-medium border-b-2 transition-all duration-200 whitespace-nowrap',
+                  key={id}
+                  id={`tab-${id}`}
+                  onClick={() => onTabChange(id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center gap-2 px-3.5 py-2 text-sm font-extrabold border-3 border-ink whitespace-nowrap transition-[transform,box-shadow] duration-100 ${
                     isActive
-                      ? 'border-blue-500 text-blue-400 tab-active'
-                      : 'border-transparent text-gray-500 hover:text-gray-200 hover:border-gray-600 cursor-pointer',
-                  ].join(' ')}
+                      ? 'bg-ink text-card'
+                      : 'bg-card text-ink shadow-nb-sm hover:-translate-x-px hover:-translate-y-px hover:shadow-nb'
+                  }`}
                 >
-                  {tab.id === 'testing' && <Microscope className="w-3.5 h-3.5" />}
-                  {tab.id === 'configuration' && <Settings2 className="w-3.5 h-3.5" />}
-                  {tab.label}
+                  <Icon className="w-4 h-4" strokeWidth={2.5} />
+                  {label}
                 </button>
               );
             })}

@@ -1,137 +1,154 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+/* Self-hosted variable fonts (SIL Open Font License): one file per subset serves every weight. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
 @layer base {
   html {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-    background-color: #080b12; /* Deep dark blue/gray */
-    color: #e5e7eb;
+    @apply bg-paper text-ink font-sans antialiased;
+    caret-color: #111111;
+    scrollbar-color: #111111 #EEF5EF;
   }
 
   body {
-    @apply antialiased overflow-y-scroll bg-[#080b12] text-gray-200;
+    @apply overflow-y-scroll text-[15px] leading-normal;
   }
+
+  /* Tight tracking also shrinks the spaces; heavy display type needs them back */
+  h1, h2, h3, h4, .font-black { word-spacing: 0.08em; }
+
+  ::selection { background: #FFD23F; color: #111111; }
+
+  :focus-visible { outline: 3px solid #111111; outline-offset: 3px; }
+
+  a { @apply underline decoration-2 underline-offset-[3px]; }
+
+  code, kbd, samp, pre { @apply font-mono; }
+
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track { background: #EEF5EF; border-left: 2px solid #111111; }
+  ::-webkit-scrollbar-thumb { background: #111111; border: 3px solid #EEF5EF; }
 }
 
 @layer components {
-  /* Score and coverage bar fills (HealthScoreCard, TestingPage) */
-  .score-bar-green  { @apply bg-gradient-to-r from-green-600 to-green-400; }
-  .score-bar-blue   { @apply bg-gradient-to-r from-blue-600 to-blue-400; }
-  .score-bar-yellow { @apply bg-gradient-to-r from-yellow-600 to-yellow-400; }
-  .score-bar-orange { @apply bg-gradient-to-r from-orange-600 to-orange-400; }
-  .score-bar-red    { @apply bg-gradient-to-r from-red-600 to-red-400; }
+  /* Surfaces */
+  .nb-card { @apply bg-card border-3 border-ink shadow-nb; }
+  .nb-panel { @apply bg-card border-3 border-ink; }
+  .nb-band { @apply border-b-3 border-ink px-4 py-2.5 flex items-center gap-2.5; }
 
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm 
-           bg-blue-600 text-white hover:bg-blue-500 active:bg-blue-700 
-           focus:outline-none focus:ring-2 focus:ring-blue-500/50 
-           transition-all duration-200 shadow-[0_0_20px_rgba(37,99,235,0.2)] hover:shadow-[0_0_30px_rgba(37,99,235,0.4)];
+  /* Headings */
+  .nb-h { @apply font-extrabold tracking-tight text-ink; }
+  .nb-label { @apply text-[11px] font-extrabold uppercase tracking-[0.08em] text-ink; }
+
+  /* Buttons press into their shadow like a physical key */
+  .nb-btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 font-extrabold text-sm text-ink
+           bg-card border-3 border-ink shadow-nb select-none
+           transition-[transform,box-shadow] duration-100 ease-out
+           hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-nb-lg
+           active:translate-x-1 active:translate-y-1 active:shadow-none
+           disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:translate-x-0 disabled:translate-y-0;
+  }
+  .nb-btn-primary { @apply nb-btn bg-act; }
+  .nb-btn-sm { @apply px-2.5 py-1.5 text-xs border-2 shadow-nb-sm hover:shadow-nb active:shadow-none; }
+
+  .nb-input {
+    @apply w-full bg-card border-3 border-ink px-3.5 py-2.5 text-sm font-medium text-ink placeholder:text-faint
+           focus:outline-none focus:shadow-nb focus:bg-[#FFFDF2] transition-shadow duration-100;
   }
 
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm 
-           bg-gray-800/80 text-gray-200 hover:bg-gray-700 active:bg-gray-600 
-           border border-gray-700/50 hover:border-gray-600/50
-           focus:outline-none focus:ring-2 focus:ring-gray-500/50 
-           transition-all duration-200;
-  }
+  /* Badges: severity, category, state */
+  .nb-badge { @apply inline-flex items-center gap-1 border-2 border-ink px-1.5 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.06em] text-ink leading-none whitespace-nowrap; }
+  .nb-badge-critical { @apply nb-badge bg-crit; }
+  .nb-badge-high { @apply nb-badge bg-high; }
+  .nb-badge-medium { @apply nb-badge bg-med; }
+  .nb-badge-low { @apply nb-badge bg-card; }
+  .nb-badge-info { @apply nb-badge bg-info; }
 
-  .card {
-    @apply bg-gray-900/40 border border-gray-800/60 p-5 rounded-2xl shadow-xl backdrop-blur-sm;
-  }
+  .nb-chip { @apply inline-flex items-center gap-1.5 border-2 border-ink bg-card px-2 py-1 text-xs font-bold text-ink; }
+  .nb-mono-chip { @apply inline-flex items-center border-2 border-ink bg-card px-1.5 py-0.5 font-mono text-[12px] text-ink; }
 
-  .input-dark {
-    @apply bg-gray-950 border border-gray-800 text-gray-200 text-sm rounded-xl px-4 py-2.5 
-           focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/50 
-           placeholder-gray-600 transition-all duration-200 shadow-inner;
-  }
+  /* Flat meters: an ink-outlined track with a flat fill */
+  .nb-meter { @apply h-3 border-2 border-ink bg-card overflow-hidden; }
+
+  /* Tables */
+  .nb-table { @apply w-full text-sm border-collapse; }
+  .nb-table thead th { @apply text-left nb-label px-3 py-2 border-b-3 border-ink bg-med; }
+  .nb-table tbody td { @apply px-3 py-2.5 border-b-2 border-ink/15 align-middle; }
+  .nb-table tbody tr:last-child td { @apply border-b-0; }
+
+  /* Code blocks */
+  .nb-code { @apply font-mono text-[12.5px] leading-relaxed bg-ink text-[#F4F4EE] p-3.5 overflow-x-auto; }
 }
 
 @layer utilities {
-  .text-gradient-blue {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400;
-  }
-  
-  .bg-grid {
-    background-size: 32px 32px;
-    background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-                      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  }
-
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply bg-gray-800 rounded-full hover:bg-gray-700 transition-colors;
-  }
+  .tabular { font-variant-numeric: tabular-nums; }
+  /* The report-card stamp: the one tilted element on the page */
+  .nb-stamp { transform: rotate(-4deg); }
 }
 
-/* Animations */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+/* One authored entrance: panels settle in from just below, already visible by default */
+@keyframes nb-rise {
+  from { transform: translateY(8px); }
+  to { transform: none; }
+}
+.nb-rise { animation: nb-rise 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes nb-stamp-in {
+  from { transform: rotate(-12deg) scale(1.25); }
+  to { transform: rotate(-4deg) scale(1); }
+}
+.nb-stamp-in { animation: nb-stamp-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes nb-progress {
+  from { background-position: 0 0; }
+  to { background-position: 28px 0; }
+}
+.nb-stripes {
+  background-image: repeating-linear-gradient(-45deg, #111111 0 7px, transparent 7px 14px);
+  background-size: 28px 100%;
+  animation: nb-progress 700ms linear infinite;
 }
 
-.animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
+@media (prefers-reduced-motion: reduce) {
+  .nb-rise, .nb-stamp-in, .nb-stripes { animation: none; }
+  .nb-btn { @apply transition-none hover:translate-x-0 hover:translate-y-0 active:translate-x-0 active:translate-y-0; }
 }
 
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.animate-slide-up {
-  animation: slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes pulse-dot {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
-}
-
-.pulse-dot-green {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 0 rgba(52, 211, 153, 1);
-  animation: pulse-dot 2s infinite;
-}
-
-/* Print CSS */
 @media print {
-  body {
-    background: white !important;
-    color: black !important;
-  }
-  header, footer, nav, button {
-    display: none !important;
-  }
-  .card, .bg-gray-900\/40, .border-gray-800\/60 {
-    background: transparent !important;
-    border: 1px solid #ccc !important;
-    box-shadow: none !important;
-    color: black !important;
-    page-break-inside: avoid;
-  }
-  * {
-    color: black !important;
-    text-shadow: none !important;
-  }
+  html { background: #FFFFFF; }
+  .no-print { display: none !important; }
 }

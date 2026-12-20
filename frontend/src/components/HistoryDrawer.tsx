@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Clock, AlertCircle, CheckCircle2, Loader2, Play } from 'lucide-react';
+import { X, Clock, AlertTriangle, CheckCircle2, Loader2, ArrowRight } from 'lucide-react';
 import { api, type AnalysisPollResponse } from '../api/client';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -16,22 +16,13 @@ export default function HistoryDrawer({ isOpen, onClose, onSelect }: Props) {
 
   useEffect(() => {
     if (!isOpen) return;
-    
     let mounted = true;
-    const fetchHistory = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await api.listAnalyses();
-        if (mounted) setHistory(data);
-      } catch (err) {
-        if (mounted) setError(err instanceof Error ? err.message : 'Failed to load history');
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-    
-    fetchHistory();
+    setLoading(true);
+    setError(null);
+    api.listAnalyses()
+      .then((data) => { if (mounted) setHistory(data); })
+      .catch((err: unknown) => { if (mounted) setError(err instanceof Error ? err.message : 'Could not load history'); })
+      .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, [isOpen]);
 
@@ -46,80 +37,48 @@ export default function HistoryDrawer({ isOpen, onClose, onSelect }: Props) {
 
   return (
     <>
-      <div 
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 animate-fade-in"
-        onClick={onClose}
-      />
-      <div 
-        className="fixed inset-y-0 right-0 w-full sm:w-96 bg-gray-900 border-l border-gray-800 shadow-2xl z-50 flex flex-col transform transition-transform duration-300 ease-in-out"
-        style={{ transform: isOpen ? 'translateX(0)' : 'translateX(100%)' }}
-      >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800 bg-gray-900/90 backdrop-blur">
-          <div className="flex items-center gap-2 text-gray-200 font-semibold">
-            <Clock className="w-4 h-4 text-blue-400" />
-            Analysis History
-          </div>
-          <button 
-            onClick={onClose}
-            aria-label="Close history"
-            className="p-1 text-gray-500 hover:text-gray-300 transition-colors rounded-lg hover:bg-gray-800"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      <div className="fixed inset-0 bg-ink/40 z-50" onClick={onClose} aria-hidden="true" />
+      <aside role="dialog" aria-modal="true" aria-label="Analysis history"
+        className="fixed inset-y-0 right-0 w-full sm:w-[26rem] bg-paper border-l-3 border-ink z-50 flex flex-col nb-rise">
+        <div className="nb-band bg-med justify-between">
+          <span className="flex items-center gap-2 text-lg font-black text-ink"><Clock className="w-5 h-5" strokeWidth={2.5} /> History</span>
+          <button onClick={onClose} aria-label="Close history" className="nb-btn nb-btn-sm px-1.5"><X className="w-4 h-4" strokeWidth={3} /></button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {loading && history.length === 0 ? (
-            <div className="flex items-center justify-center h-40">
-              <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
-            </div>
+            <div className="flex items-center justify-center h-40"><Loader2 className="w-7 h-7 animate-spin text-ink" /></div>
           ) : error ? (
-            <div className="p-4 rounded-xl bg-red-950/30 border border-red-800/50 flex flex-col items-center text-center">
-              <AlertCircle className="w-6 h-6 text-red-400 mb-2" />
-              <p className="text-sm text-red-300">{error}</p>
+            <div role="alert" className="p-4 bg-crit border-3 border-ink flex items-start gap-2 text-sm font-bold">
+              <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2.5} /> {error}
             </div>
           ) : history.length === 0 ? (
-            <div className="p-8 text-center border border-dashed border-gray-800 rounded-xl bg-gray-900/50">
-              <Clock className="w-8 h-8 text-gray-700 mx-auto mb-3" />
-              <p className="text-sm text-gray-400 font-medium">No recent analyses</p>
-              <p className="text-xs text-gray-600 mt-1">Your past analysis runs will appear here.</p>
+            <div className="p-6 text-center border-3 border-dashed border-ink bg-card">
+              <p className="text-base font-extrabold text-ink">No analyses yet</p>
+              <p className="text-sm text-muted mt-1">Every repository you check on this server shows up here.</p>
             </div>
           ) : (
             history.map((item) => (
               <button
                 key={item.id}
-                onClick={() => {
-                  onSelect(item.id);
-                  onClose();
-                }}
-                className="w-full text-left p-4 rounded-xl border border-gray-800/60 bg-gray-950 hover:border-blue-800/50 hover:bg-blue-950/10 transition-all group"
+                onClick={() => { onSelect(item.id); onClose(); }}
+                className="w-full text-left p-3.5 bg-card border-3 border-ink shadow-nb-sm hover:shadow-nb hover:-translate-x-px hover:-translate-y-px transition-[transform,box-shadow] duration-100 group"
               >
-                <div className="flex items-start justify-between mb-2">
-                  <span className="text-xs font-mono text-gray-500 truncate max-w-[200px]" title={item.repositoryPath}>
-                    {item.repositoryPath}
-                  </span>
-                  {item.status === 'complete' ? (
-                    <CheckCircle2 className="w-4 h-4 text-green-500 flex-shrink-0" />
-                  ) : item.status === 'error' ? (
-                    <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
-                  ) : (
-                    <Loader2 className="w-4 h-4 text-blue-400 animate-spin flex-shrink-0" />
-                  )}
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-sm font-mono font-bold text-ink truncate" title={item.repositoryPath}>{item.repositoryPath}</span>
+                  {item.status === 'complete' ? <CheckCircle2 className="w-5 h-5 shrink-0 text-ink fill-ok" strokeWidth={2.5} />
+                    : item.status === 'error' ? <AlertTriangle className="w-5 h-5 shrink-0 text-ink fill-crit" strokeWidth={2.5} />
+                    : <Loader2 className="w-5 h-5 shrink-0 animate-spin text-ink" />}
                 </div>
-                
-                <div className="flex items-center justify-between mt-3">
-                  <span className="text-xs text-gray-600">
-                    {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                  </span>
-                  <span className="text-xs font-medium text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
-                    <Play className="w-3 h-3" /> View
-                  </span>
+                <div className="flex items-center justify-between mt-2 text-xs">
+                  <span className="text-muted font-medium">{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}</span>
+                  <span className="font-extrabold text-ink flex items-center gap-1">Open <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2.5} /></span>
                 </div>
               </button>
             ))
           )}
         </div>
-      </div>
+      </aside>
     </>
   );
 }

@@ -1,11 +1,12 @@
 import type { Request, Response } from 'express';
+import { VERSION } from '../version';
 
 /** Respond to readiness checks without starting any background requests. */
 export function healthHandler(_req: Request, res: Response): void {
   res.json({
     status: 'ok',
     service: 'doctor-dev',
-    version: '1.0.0',
+    version: VERSION,
     timestamp: new Date().toISOString(),
   });
 }

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import execa from 'execa';
 import fg from 'fast-glob';
 import { isSecretName, readFileSafe } from '../utils/security';
 import { getSourceType } from './codeAnalyzer';
@@ -29,10 +30,33 @@ function looksLikeSecretValue(value: string): boolean {
 const ENV_FILE_IGNORE = ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/build/**', '**/vendor/**'];
 const TEMPLATE_ENV_RE = /\.env\.(?:example|sample|template|defaults|dist)$/i;
 
+/**
+ * Files git ignores. A local checkout has .env files on disk that never reach the
+ * repository; only tracked or unignored ones are a leak. Empty outside a git repository.
+ */
+async function gitIgnored(repoPath: string, files: string[]): Promise<Set<string>> {
+  if (files.length === 0) return new Set();
+  try {
+    const { stdout } = await execa('git', ['-C', repoPath, 'check-ignore', '--no-index', '--', ...files], {
+      timeout: 10_000, reject: false, env: { GIT_OPTIONAL_LOCKS: '0' },
+    });
+    const ignored = new Set(stdout.split('\n').map((l) => l.trim()).filter(Boolean));
+    if (ignored.size === 0) return ignored;
+    // A tracked file stays in the repository even when a later .gitignore rule matches it
+    const { stdout: tracked } = await execa('git', ['-C', repoPath, 'ls-files', '--', ...ignored], { timeout: 10_000, reject: false });
+    for (const t of tracked.split('\n')) ignored.delete(t.trim());
+    return ignored;
+  } catch {
+    return new Set();
+  }
+}
+
 /** Commit-ready .env files: real values in version control. */
 async function scanEnvFiles(repoPath: string): Promise<ConfigIssue[]> {
   const issues: ConfigIssue[] = [];
-  const files = await fg(['**/.env', '**/.env.*'], { cwd: repoPath, dot: true, ignore: ENV_FILE_IGNORE, deep: 5, suppressErrors: true });
+  const found = await fg(['**/.env', '**/.env.*'], { cwd: repoPath, dot: true, ignore: ENV_FILE_IGNORE, deep: 5, suppressErrors: true });
+  const ignored = await gitIgnored(repoPath, found);
+  const files = found.filter((f) => !ignored.has(f));
   for (const rel of files) {
     // Templates, and fixtures that tests load on purpose, are expected to be committed
     if (TEMPLATE_ENV_RE.test(rel) || /(^|\/)(tests?|__tests__|fixtures?|examples?|docs?|samples?)\//i.test(rel)) continue;
