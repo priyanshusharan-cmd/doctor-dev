@@ -9,7 +9,7 @@ import ConfigurationPage from './pages/ConfigurationPage';
 import ValidationPage from './pages/ValidationPage';
 import ReportPage from './pages/ReportPage';
 import HistoryDrawer from './components/HistoryDrawer';
-import { api } from './api/client';
+import { api, wakeServer } from './api/client';
 import type { ActiveTab, AnalysisStatus, AnalysisResult } from './types';
 
 const MAX_POLL_FAILURES = 4;
@@ -83,6 +83,9 @@ export default function App() {
 
   useEffect(() => () => stopPolling(), [stopPolling]);
 
+  // A sleeping server starts waking while the visitor is still reading
+  useEffect(() => { wakeServer().catch(() => undefined); }, []);
+
   // Open the report named in the URL once, on first load
   const initialUrl = useRef(readUrlState());
   useEffect(() => {
@@ -109,6 +112,9 @@ export default function App() {
     setIsStarting(true);
 
     try {
+      setStatusLabel('Waking up the server. This can take a minute…');
+      await wakeServer();
+      setStatusLabel('');
       const res = await api.startAnalysis(repositoryPath, opts);
       setAnalysisId(res.analysisId);
       setStatus('scanning');
@@ -131,6 +137,7 @@ export default function App() {
     setError(null);
     setStatus('pending');
     try {
+      await wakeServer();
       const data = await api.getAnalysis(id);
       setAnalysisId(data.id);
       setStatus(data.status as AnalysisStatus);

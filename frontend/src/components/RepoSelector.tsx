@@ -1,5 +1,6 @@
 import { FolderOpen, Play, FlaskConical, Loader2, AlertTriangle, Github, Sparkles, ShieldAlert, TerminalSquare } from 'lucide-react';
 import { useState, useCallback, useId } from 'react';
+import { HOSTED } from '../api/client';
 
 export interface AnalyzeOptions {
   runTests: boolean;
@@ -75,7 +76,7 @@ export default function RepoSelector({ onAnalyze, onDemo, isLoading, error, comp
           <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
             <div>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-ink leading-none">Check a repository</h2>
-              <p className="text-sm text-muted mt-2">A public GitHub repo (URL or owner/name) or a folder on this machine. Analysis is read-only.</p>
+              <p className="text-sm text-muted mt-2">{HOSTED ? 'A public GitHub repo, as a URL or owner/name. Analysis is read-only. For private code, run Doctor Dev on your own computer.' : 'A public GitHub repo (URL or owner/name) or a folder on this machine. Analysis is read-only.'}</p>
             </div>
             <button type="button" onClick={onDemo} disabled={isLoading} className="nb-btn nb-btn-sm bg-pilot">
               <FlaskConical className="w-3.5 h-3.5" strokeWidth={2.5} /> Try the demo repo
@@ -94,7 +95,7 @@ export default function RepoSelector({ onAnalyze, onDemo, isLoading, error, comp
               type="text"
               value={repoPath}
               onChange={(e) => setRepoPath(e.target.value)}
-              placeholder="expressjs/express  or  /path/to/your/project"
+              placeholder={HOSTED ? 'expressjs/express' : 'expressjs/express  or  /path/to/your/project'}
               disabled={isLoading}
               autoComplete="off"
               spellCheck={false}
@@ -119,8 +120,8 @@ export default function RepoSelector({ onAnalyze, onDemo, isLoading, error, comp
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 pt-5 border-t-3 border-ink">
               <Switch checked={generateTests} onChange={setGenerateTests} disabled={isLoading} Icon={Sparkles}
                 label="Test skeletons" hint="Starter tests for the riskiest gaps" />
-              <Switch checked={runTests && !isGitHub} onChange={setRunTests} disabled={isLoading || isGitHub} Icon={TerminalSquare}
-                label="Run the test suite" hint={isGitHub ? 'Local folders only' : 'Runs the detected test script'} />
+              <Switch checked={runTests && !isGitHub} onChange={setRunTests} disabled={isLoading || isGitHub || HOSTED} Icon={TerminalSquare}
+                label="Run the test suite" hint={HOSTED ? 'Only when you run Doctor Dev yourself' : isGitHub ? 'Local folders only' : 'Runs the detected test script'} />
               <Switch checked={checkVulnerabilities} onChange={setCheckVulnerabilities} disabled={isLoading} Icon={ShieldAlert}
                 label="Known vulnerabilities" hint="Sends package names and versions to osv.dev" />
             </div>

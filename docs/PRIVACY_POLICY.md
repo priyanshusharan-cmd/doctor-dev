@@ -52,8 +52,8 @@ Nothing else is collected on purpose. Data is never sold, and never used for adv
 
 | Service | What it does and receives | Its policy |
 |---|---|---|
-| Render | Hosts the online version. Render receives your IP address and request details. | [Read it](https://render.com/privacy) |
-| GitHub | Receives the request to clone the repository | [Read it](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement) |
+| Render | Runs the scans of the online version. Render receives your IP address and request details. | [Read it](https://render.com/privacy) |
+| GitHub | Hosts the dashboard on GitHub Pages, and receives your IP address when you open it. Also receives the request to clone the repository. | [Read it](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement) |
 | osv.dev, only if you turn it on | Receives package names and versions, not your code | [Read it](https://policies.google.com/privacy) |
 
 These companies follow their own policies and may process data in other countries. Doctor Dev doesn’t control how long they keep their logs.

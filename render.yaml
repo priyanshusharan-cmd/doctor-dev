@@ -10,5 +10,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # The dashboard on GitHub Pages may call this API: an origin, without a path
+      - key: FRONTEND_URL
+        value: https://priyanshusharan-cmd.github.io
       - key: NODE_VERSION
         value: 22

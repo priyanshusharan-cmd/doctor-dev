@@ -18,7 +18,7 @@
 [![Express](https://img.shields.io/badge/Express-4-FF8FC7?style=for-the-badge&logo=express&logoColor=white&labelColor=111111)](https://expressjs.com/)
 [![Vite](https://img.shields.io/badge/Vite-6-FFD23F?style=for-the-badge&logo=vite&logoColor=white&labelColor=111111)](https://vite.dev/)
 [![Node](https://img.shields.io/badge/Node-22%2B-7BE495?style=for-the-badge&logo=node.js&logoColor=white&labelColor=111111)](https://nodejs.org/)
-[![Tests](https://img.shields.io/badge/tests-199_passing-7BE495?style=for-the-badge&logo=vitest&logoColor=white&labelColor=111111)](#-quality-and-validation)
+[![Tests](https://img.shields.io/badge/tests-201_passing-7BE495?style=for-the-badge&logo=vitest&logoColor=white&labelColor=111111)](#-quality-and-validation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-FF9F45?style=for-the-badge&labelColor=111111)](LICENSE)
 
 **A repository health scanner that finds missing test coverage, configuration drift, unsafe runtime assumptions, and release risks — before they become expensive failures.**
@@ -538,7 +538,9 @@ npm install --prefix frontend
 
 ### ☁️ Render deployment
 
-Production runs as **one Node web service** serving both the dashboard and the API. Run `npm run build` from the repository root, then `NODE_ENV=production npm start`. The dashboard calls `/api` on the same origin, so `VITE_API_URL` is not needed. See the [Render deployment guide](docs/render-deployment.md); new deployments can use the included `render.yaml` Blueprint.
+The public version is split in two: the dashboard is on **[GitHub Pages](https://priyanshusharan-cmd.github.io/doctor-dev/)** and opens at once, and the scans run on Render, whose free server sleeps when idle and needs up to a minute to wake. Every push to `main` publishes both.
+
+You can also run it as **one Node web service** serving both. Run `npm run build` from the repository root, then `NODE_ENV=production npm start`. The dashboard then calls `/api` on the same origin, so `VITE_API_URL` is not needed. See the [Render deployment guide](docs/render-deployment.md); new deployments can use the included `render.yaml` Blueprint.
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
@@ -834,7 +836,7 @@ Completed responses include the profile, symbols, routes, tests, mappings, gaps,
 
 ## 🧪 Quality and validation
 
-**199 automated checks** run on `npm test`:
+**201 automated checks** run on `npm test`:
 
 - **API tests** (vitest) — SPA serving, JSON errors, malformed bodies, dotfile protection, same-origin API.
 - **Engine tests** (vitest) — import extraction and resolution, word-level importance rules, score calibration (clean → A, untested → F, diminishing config penalties), full-pipeline grading, CI and env-var context, secret scanning without echoing values, docstring routes.

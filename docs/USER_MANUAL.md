@@ -6,7 +6,7 @@
 
 From your first scan to a quality gate on every pull request.
 
-[Open Doctor Dev](https://doctor-dev.onrender.com) · [Back to the README](../README.md) · [Architecture](architecture.md) · [Privacy](PRIVACY_POLICY.md) · [Terms](TERMS_AND_CONDITIONS.md)
+[Open Doctor Dev](https://priyanshusharan-cmd.github.io/doctor-dev/) · [Back to the README](../README.md) · [Architecture](architecture.md) · [Privacy](PRIVACY_POLICY.md) · [Terms](TERMS_AND_CONDITIONS.md)
 
 </div>
 
@@ -60,7 +60,7 @@ other languages it still reads the project's metadata, containers, workflows and
 
 | Way | Best for | Needs |
 |---|---|---|
-| [The website](https://doctor-dev.onrender.com) | A quick look at a public repository | Nothing |
+| [The website](https://priyanshusharan-cmd.github.io/doctor-dev/) | A quick look at a public repository | Nothing |
 | On your computer | Private code, running tests | Node.js 22, npm 10, Git |
 | GitHub Action or terminal | Checking every change | A workflow file |
 | Coding agent | Letting an agent check its own work | A local copy and [this setup](../README.md#-give-it-to-your-coding-agent) |
@@ -70,7 +70,7 @@ everyone who uses it shares one history of recent scans.
 
 ## 3. Your first scan
 
-1. Open the website. If it was asleep, the first load takes up to a minute.
+1. Open the website. The page opens at once; its scan server may need up to a minute to wake up.
 2. Paste a public address such as `https://github.com/expressjs/express`, or just `expressjs/express`.
 3. Start the check. The page shows each stage as it runs.
 4. Read the grade, then the list of fixes that raise it most.
@@ -218,7 +218,7 @@ Open <http://localhost:5173>.
 | Setting in `backend/.env` | Meaning |
 |---|---|
 | `PORT` | The API's port, 3001 by default |
-| `FRONTEND_URL` | Where the dashboard runs in development |
+| `FRONTEND_URL` | Address of a dashboard hosted elsewhere, allowed to call the API |
 | `DOCTOR_DEV_ALLOWED_ROOTS` | Folders you allow it to scan, separated by commas |
 | `DOCTOR_DEV_MAX_CONCURRENT` | Scans at the same time, 3 by default |
 | `DOCTOR_DEV_DATA_DIR` | Where past scans are saved, `.doctor-dev/` by default. `off` saves nothing. |
@@ -342,7 +342,7 @@ The vulnerability check sends package names and versions to osv.dev. Leave it of
 
 ## 20. Hosting
 
-One Node service serves the dashboard and the API.
+The original runs its dashboard on GitHub Pages and its API on Render. One Node service can also serve both:
 
 ```bash
 npm run build
@@ -356,7 +356,7 @@ a public copy shows its recent scans to everyone. Keep a copy for private code i
 
 | You see | Do this |
 |---|---|
-| The site takes a minute | The free server was asleep |
+| "Waking up the server" | The free server was asleep. It takes up to a minute. |
 | "Too many" or status 429 | Three scans are already running. Try again shortly. |
 | The repository can't be fetched | Check the spelling and that it's public |
 | The path isn't allowed | Add its parent to `DOCTOR_DEV_ALLOWED_ROOTS` and restart |
