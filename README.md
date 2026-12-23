@@ -31,6 +31,7 @@ Static analysis, not guesswork · Every point of the score explained · Calibrat
 <kbd>[⚡ Quick start](#-quick-start)</kbd>&nbsp;
 <kbd>[🤖 CI](#-run-it-in-ci)</kbd>&nbsp;
 <kbd>[📐 Scoring](#-how-the-score-works)</kbd>&nbsp;
+<kbd>[📚 Manual](docs/USER_MANUAL.md)</kbd>&nbsp;
 <kbd>[🔐 Security](#-security-model)</kbd>&nbsp;
 <kbd>[🎤 Deck](#-presentation)</kbd>
 
@@ -814,6 +815,16 @@ doctor-dev/
 ├── DOCTOR_DEV_STATUS.md      Phase tracking
 └── README.md                 You are here
 ```
+
+## 📚 Documentation
+
+| | |
+|---|---|
+| [**User manual**](docs/USER_MANUAL.md) | First scan, reading findings, CI, adopting it on an old project |
+| [**Architecture**](docs/architecture.md) | How the engine works |
+| [**Render deployment**](docs/render-deployment.md) | Host your own copy |
+| [**Privacy policy**](docs/PRIVACY_POLICY.md) | What is stored, where it goes and how to delete it |
+| [**Terms and conditions**](docs/TERMS_AND_CONDITIONS.md) | The rules, in plain words |
 
 ## 🗺️ Roadmap
 
