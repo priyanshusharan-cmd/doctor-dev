@@ -40,7 +40,7 @@ analyzers/
 cli/          Terminal report, quality gates, GitHub annotations
 mcp/          Model Context Protocol server for coding agents (stdio)
 runners/      Controlled test execution (execa-based)
-models/       Analysis store, archived on disk (.doctor-dev/)
+models/       Analysis store, saved in .doctor-dev/ for local use only
 types/        Shared TypeScript types (single source of truth)
 utils/        Shared helpers
 security/     Secret redaction, path sanitization
@@ -118,6 +118,7 @@ Repository
 - Secret detection must flag: `API_KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE_KEY`,
   `CREDENTIAL`, `AUTH`, `ACCESS_KEY` in variable names (case-insensitive).
 - Never execute arbitrary user-supplied shell commands. A git revision or URL from the user must never be read as an option.
+- What is stored, where, and for how long must match docs/PRIVACY_POLICY.md. Change them together.
 - MCP mode writes only protocol messages to stdout.
 - Use only detected project scripts (e.g. `npm test`, `yarn test`) for test execution.
 - Sanitize all file paths: prevent directory traversal (`../`, absolute paths outside repo).

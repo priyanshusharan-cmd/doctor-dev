@@ -18,7 +18,7 @@
 [![Express](https://img.shields.io/badge/Express-4-FF8FC7?style=for-the-badge&logo=express&logoColor=white&labelColor=111111)](https://expressjs.com/)
 [![Vite](https://img.shields.io/badge/Vite-6-FFD23F?style=for-the-badge&logo=vite&logoColor=white&labelColor=111111)](https://vite.dev/)
 [![Node](https://img.shields.io/badge/Node-22%2B-7BE495?style=for-the-badge&logo=node.js&logoColor=white&labelColor=111111)](https://nodejs.org/)
-[![Tests](https://img.shields.io/badge/tests-198_passing-7BE495?style=for-the-badge&logo=vitest&logoColor=white&labelColor=111111)](#-quality-and-validation)
+[![Tests](https://img.shields.io/badge/tests-199_passing-7BE495?style=for-the-badge&logo=vitest&logoColor=white&labelColor=111111)](#-quality-and-validation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-FF9F45?style=for-the-badge&labelColor=111111)](LICENSE)
 
 **A repository health scanner that finds missing test coverage, configuration drift, unsafe runtime assumptions, and release risks — before they become expensive failures.**
@@ -240,7 +240,7 @@ Together they answer one practical question: **what is most likely to break, why
 | 🪜 **Fix plan** | "2 fixes to grade D", each with the points it adds. Every gain comes from scoring the repository again without that finding. |
 | 🔍 **`--since <branch>`** | Review a branch, including uncommitted work, by the files it changes. |
 | 🤖 **MCP server** | Coding agents can check their own changes before they finish. |
-| 🕰️ **History** | Reports, links, and the score trend survive a restart. |
+| 🕰️ **History** | On your own computer, reports, links, and the score trend survive a restart. The hosted version still keeps nothing. |
 
 ### 1.1 — ideas borrowed from the best tools in the space
 
@@ -290,7 +290,7 @@ Together they answer one practical question: **what is most likely to break, why
 flowchart TB
     UI[React + TypeScript dashboard]
     API[Express REST API]
-    STORE[Analysis store + archive on disk]
+    STORE[Analysis store]
     INGEST[Path validation / GitHub clone]
     PROFILE[Repository profiler]
     AST[Language adapters + AST analysis]
@@ -353,7 +353,7 @@ backend/src/
 ├── cli/             Terminal report, quality gates, GitHub annotations
 ├── mcp/             Model Context Protocol server for coding agents
 ├── runners/         Controlled test execution
-├── models/          Analysis store and its archive on disk
+├── models/          Analysis store, saved on disk for local use
 ├── types/           Shared domain model
 └── utils/           Security and filesystem helpers
 
@@ -509,7 +509,8 @@ DOCTOR_DEV_ALLOWED_ROOTS=/path/to/projects,/another/approved/root
 # Maximum analyses running at once (default 3); extra requests get HTTP 429
 DOCTOR_DEV_MAX_CONCURRENT=3
 
-# Where finished analyses are kept (default .doctor-dev/ in this project); "off" keeps them in memory
+# Where finished analyses are saved: .doctor-dev/ in this project by default, nowhere when NODE_ENV=production.
+# "off" keeps them in memory only
 DOCTOR_DEV_DATA_DIR=/path/to/history
 
 # Interface to listen on: 127.0.0.1 by default, 0.0.0.0 when NODE_ENV=production
@@ -738,7 +739,7 @@ Doctor Dev analyzes repositories that may not be trustworthy, so safety is a pro
 - The vulnerability check is off by default; when on, only package names and versions are sent to osv.dev.
 - Test execution is opt-in and local-only.
 - Only recognized direct test-runner commands are accepted, and they run **directly** — `pretest`/`posttest` hooks never execute.
-- Concurrent analyses are capped; the last 50 results are kept, readable by their owner only.
+- Concurrent analyses are capped. On your own computer the last 50 results are saved, readable by your user only; a deployment keeps them in memory until it restarts.
 - Outside production the server listens on this machine only, not the network.
 
 </td>
@@ -833,7 +834,7 @@ Completed responses include the profile, symbols, routes, tests, mappings, gaps,
 
 ## 🧪 Quality and validation
 
-**198 automated checks** run on `npm test`:
+**199 automated checks** run on `npm test`:
 
 - **API tests** (vitest) — SPA serving, JSON errors, malformed bodies, dotfile protection, same-origin API.
 - **Engine tests** (vitest) — import extraction and resolution, word-level importance rules, score calibration (clean → A, untested → F, diminishing config penalties), full-pipeline grading, CI and env-var context, secret scanning without echoing values, docstring routes.

@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { createApp } from './app';
 import { openArchive } from './models/analysisArchive';
 import { useArchive } from './models/analysisStore';
+import { dataDirectory } from './models/dataDirectory';
 
 dotenv.config();
 
@@ -12,11 +13,10 @@ if (process.env.NODE_ENV === 'production' && !existsSync(path.join(frontendDirec
   throw new Error('Frontend build missing. Run npm run build from the repository root before starting.');
 }
 
-// Reports are kept in .doctor-dev/ at the project root unless DOCTOR_DEV_DATA_DIR says otherwise
-const dataDirectory = process.env.DOCTOR_DEV_DATA_DIR ?? path.resolve(__dirname, '../../.doctor-dev');
-if (dataDirectory !== 'off') {
+const savedAnalyses = dataDirectory(process.env, path.resolve(__dirname, '../..'));
+if (savedAnalyses) {
   try {
-    useArchive(openArchive(path.resolve(dataDirectory)));
+    useArchive(openArchive(savedAnalyses));
   } catch (err: unknown) {
     process.stderr.write(`${JSON.stringify({ service: 'doctor-dev', event: 'history_disabled', error: err instanceof Error ? err.message : String(err) })}\n`);
   }

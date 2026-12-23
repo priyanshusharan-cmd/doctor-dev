@@ -26,8 +26,9 @@ Deploy branch `main` of `priyanshusharan-cmd/doctor-dev` as a **Web Service**, w
 `render.yaml` provides these settings for a new Blueprint. Adding that file alone
 does not change existing manually configured services. Let Render provide `PORT`.
 Remove `VITE_API_URL` on the combined service so API requests use the site's own origin.
-Finished analyses are kept in `.doctor-dev/`, which the free plan discards on every
-restart; to keep them, attach a disk and point `DOCTOR_DEV_DATA_DIR` at it.
+Finished analyses stay in memory and are gone after a restart, as the
+[privacy policy](PRIVACY_POLICY.md) promises. Setting `DOCTOR_DEV_DATA_DIR` to a folder on an
+attached disk would keep them: change the policy first.
 `FRONTEND_URL` is only relevant if intentionally allowing cross-origin clients.
 
 ## Migrate the existing deployment

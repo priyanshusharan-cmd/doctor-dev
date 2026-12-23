@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openArchive } from './analysisArchive';
 import { clearStore, createAnalysis, getAnalysis, listAnalyses, previousAnalysis, setResult, useArchive } from './analysisStore';
+import { dataDirectory } from './dataDirectory';
 import { runAnalysisPipeline } from '../services/pipeline';
 import { cleanupFixtures, fixtureRepo } from '../tests/fixtures';
 
@@ -13,6 +14,16 @@ async function finished(repositoryPath: string): Promise<string> {
   setResult(id, await runAnalysisPipeline(fixtureRepo({ 'package.json': '{}', 'a.ts': 'export const a = () => 1;', 'a.test.ts': "import { a } from './a'; it('a', a);" }), { analysisId: id, generateTests: false }));
   return id;
 }
+
+describe('where history is kept', () => {
+  it('saves on your own computer, and never on a deployment that did not ask for it', () => {
+    expect(dataDirectory({}, '/app')).toBe(path.join('/app', '.doctor-dev'));
+    expect(dataDirectory({ NODE_ENV: 'production' }, '/app')).toBeNull();
+    expect(dataDirectory({ NODE_ENV: 'production', DOCTOR_DEV_DATA_DIR: '/disk/history' }, '/app')).toBe('/disk/history');
+    expect(dataDirectory({ DOCTOR_DEV_DATA_DIR: 'off' }, '/app')).toBeNull();
+    expect(dataDirectory({ NODE_ENV: 'production', DOCTOR_DEV_DATA_DIR: ' ' }, '/app')).toBeNull();
+  });
+});
 
 describe('analysis history', () => {
   it('survives a restart, with scores listed and results loaded on demand', async () => {

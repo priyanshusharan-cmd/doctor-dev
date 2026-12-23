@@ -57,7 +57,8 @@ backend/src/
 │   └── testRunner.ts          Controlled test execution (execa)
 ├── models/
 │   ├── analysisStore.ts       Running and finished analyses
-│   └── analysisArchive.ts     Finished analyses on disk
+│   ├── analysisArchive.ts     Finished analyses on disk
+│   └── dataDirectory.ts       Whether and where they are saved
 └── utils/
     ├── repoFiles.ts           Globs limited to files git considers part of the project
     └── security.ts            Path sanitization, secret detection
@@ -73,7 +74,7 @@ backend/src/
 3. **Analyzing tests** — a file graph maps each production file to the tests that load it. Languages whose tests share a package with the code (Go, Java, Kotlin, Rust) link files by the names they use (`linkFiles` in their adapter); untested files and routes become gaps. Git history then ranks hotspots (churn × importance × complexity × missing evidence), raises the severity of untested hotspots, and yields the bus factor and change coupling (`teamHistory.ts`, author names hashed on read)
 4. **Analyzing config** — env vars, Docker, CI, README, secrets (`configDoctor.ts`), dependencies and lockfiles (`dependencyAnalyzer.ts`, `lockfileAnalyzer.ts`), GitHub Actions (`workflowSecurity.ts`), committed `.only`/skipped tests (`testHygiene.ts`), and — only when asked — osv.dev advisories (`vulnerabilities.ts`)
 5. **Prioritizing** — gaps + issues are ranked; the health score is computed with every deduction recorded as a factor (see "How the score works" in the README). The API compares the result with the previous scan of the same repository (`compare.ts`); the CLI does the same with `--baseline`. `fixPlan.ts` then scores the repository again without each finding, and picks the largest gain step by step. With `--since`, `changeSet.ts` narrows the result to the files a branch changed
-6. **Complete** — the result is archived (API) or rendered and exported (CLI: terminal, JSON, Markdown, SARIF, badge, GitHub annotations)
+6. **Complete** — the result is stored (API; on disk for local use, in memory only on a deployment) or rendered and exported (CLI: terminal, JSON, Markdown, SARIF, badge, GitHub annotations)
 
 Each stage updates the `Analysis.status` field, which the frontend reads via polling. Stages after scanning are isolated: if one fails, it is skipped, recorded in `result.warnings`, and shown in the UI instead of failing the whole analysis.
 

@@ -59,7 +59,8 @@ Started from scanning real repositories and tracing every wrong result to its ca
 - **Contradictions:** `runtimeVersions.ts`, `documentedCommands.ts`, `dockerBuild.ts`, `envTemplates.ts`, `workflowExposure.ts`
 - **Fix plan:** `services/fixPlan.ts` scores the repository again without each finding and picks the largest gains
 - **Pull requests:** `--since <ref>` and the action's `changed-only`; gates and annotations cover only changed files
-- **History:** `models/analysisArchive.ts` keeps the last 50 analyses in `.doctor-dev/`; score trend in the dashboard
+- **History:** `models/analysisArchive.ts` keeps the last 50 analyses in `.doctor-dev/` on your own computer; a deployment
+  saves nothing (`dataDirectory.ts`), as the privacy policy promises; score trend in the dashboard
 - **MCP server:** `doctor-dev mcp`, no extra dependency, protocol 2026-07-28 and the older `initialize` handshake
 - GitHub clones fetch 300 commits without old file contents, so change hotspots work for them too
 - `npm run lint` checks for unused code (it used to print "lint ok"); the server listens on localhost outside production

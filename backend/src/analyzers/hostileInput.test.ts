@@ -18,9 +18,11 @@ describe('hostile files', () => {
     ['a Rust impl without a body', { 'src/a.rs': `impl ${fill('a ')}` }],
     ['a pipe that never comes', { '.github/workflows/a.yml': `on: push\njobs:\n  a:\n    steps:\n      - run: ${fill('curl a ')}` }],
   ] as Array<[string, Record<string, string>]>)('finishes quickly on %s', async (_name, files) => {
-    const started = Date.now();
+    // Processor time, not the clock: a busy machine must not look like a slow pattern
+    const started = process.cpuUsage();
     const result = await runAnalysisPipeline(fixtureRepo(files), { analysisId: 'x', generateTests: false });
     expect(result.healthScore.overall).toBeGreaterThanOrEqual(0);
-    expect(Date.now() - started).toBeLessThan(4_000);
-  }, 10_000);
+    const { user, system } = process.cpuUsage(started);
+    expect((user + system) / 1_000).toBeLessThan(6_000);
+  });
 });
