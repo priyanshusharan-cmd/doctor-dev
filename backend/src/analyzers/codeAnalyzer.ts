@@ -1,18 +1,10 @@
 import path from 'path';
 import { Project, SyntaxKind } from 'ts-morph';
-import { readFileSafe, relativePath } from '../utils/security';
+import { readFileSafe } from '../utils/security';
 import { scoreImportance } from './importance';
 import { cyclomaticComplexity } from './complexity';
+import { extractRoutes } from './routeExtractor';
 import type { CodeSymbol, RouteInfo, SymbolKind, SymbolImportance, SourceType } from '../types';
-
-// ─── Importance signals ───────────────────────────────────────────────────────
-
-const HTTP_CLIENT_RECEIVERS = /^(axios|http|https|fetch|client|apiClient|httpClient|superagent|ky|got|\$http|instance|cache|map|params|searchParams|headers|storage|localStorage|sessionStorage)$/i;
-const INLINE_FUNCTION_KINDS = new Set([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression]);
-const HANDLER_KINDS = new Set([
-  ...INLINE_FUNCTION_KINDS, SyntaxKind.Identifier, SyntaxKind.CallExpression,
-  SyntaxKind.PropertyAccessExpression, SyntaxKind.ArrayLiteralExpression,
-]);
 
 /** Importance of a symbol; route handlers registered in the same file get extra weight. */
 function scoreSymbol(
@@ -45,6 +37,8 @@ export function getSourceType(filePath: string): SourceType {
   if (/(^|\/)(fixtures?|mocks?|__mocks__|e2e)\//.test(normalized)) return 'fixtures';
   if (/(^|\/)docs?\//.test(normalized)) return 'documentation';
   if (/(^|\/)(tests?|__tests__|specs?|test-d|test-types|integration|e2e-tests?)\//.test(normalized) || /\.(test|spec|test-d)\./.test(normalized)) return 'tests';
+  // Go keeps shared test helpers in packages such as testutils/ and storagetest/
+  if (/\.go$/.test(normalized) && /(^|\/)(test(?:s|utils?|ing|helpers?|data|kit)|(?!contest|latest|greatest|attest|protest|fastest)[a-z0-9]+test)\//.test(normalized)) return 'tests';
   if (/(^|\/)generated\//.test(normalized)) return 'generated';
   if (/(^|\/)(build|scripts?|tools?)\//.test(normalized)) return 'build';
   if (/(^|\/)configs?\//.test(normalized) || filePath.includes('.config.')) return 'configuration';
@@ -56,61 +50,6 @@ function kindFromFilePath(filePath: string): SymbolKind {
   if (/\/(services?)\//i.test(filePath)) return 'service';
   if (/\/(utils?|helpers?|lib)\//i.test(filePath)) return 'utility';
   return 'function';
-}
-
-/** Extract route registrations like `router.get('/path', handler)` */
-function extractRoutes(sourceFile: ReturnType<InstanceType<typeof Project>['addSourceFileAtPath']>, repoRoot: string): RouteInfo[] {
-  const routes: RouteInfo[] = [];
-  const filePath = relativePath(repoRoot, sourceFile.getFilePath());
-  const sourceType = getSourceType(filePath);
-
-  sourceFile.forEachDescendant((node) => {
-    if (node.getKind() !== SyntaxKind.CallExpression) return;
-    const call = node.asKind(SyntaxKind.CallExpression);
-    if (!call) return;
-
-    const expr = call.getExpression();
-    const exprText = expr.getText();
-
-    // Match: router.get / app.post / this.router.delete etc. `.use()` mounts middleware or
-    // sub-routers rather than defining an endpoint, so it is not treated as a route.
-    const match = exprText.match(/(?:^|\.)(get|post|put|patch|delete|all)$/i);
-    if (!match) return;
-
-    const args = call.getArguments();
-    // A route registration needs a path and at least one handler.
-    if (args.length < 2) return;
-
-    const firstArg = args[0];
-    if (firstArg.getKind() !== SyntaxKind.StringLiteral && firstArg.getKind() !== SyntaxKind.NoSubstitutionTemplateLiteral) return;
-    const routePath = firstArg.getText().slice(1, -1);
-    if (!routePath.startsWith('/')) return;
-
-    const rest = args.slice(1);
-    if (!rest.some((a) => HANDLER_KINDS.has(a.getKind()))) return;
-
-    // HTTP clients (axios.get('/users'), client.post('/login', body)) call routes rather than
-    // define them. A client call never passes an inline function, so those still count.
-    const receiver = exprText.split('.').slice(-2, -1)[0] ?? '';
-    const hasInlineHandler = rest.some((a) => INLINE_FUNCTION_KINDS.has(a.getKind()));
-    if (HTTP_CLIENT_RECEIVERS.test(receiver) && !hasInlineHandler) return;
-
-    const method = match[1].toUpperCase() as RouteInfo['method'];
-    const line = node.getStartLineNumber();
-
-    // Try to get handler name
-    let handlerName: string | undefined;
-    if (args.length >= 2) {
-      const lastArg = args[args.length - 1];
-      if (lastArg.getKind() === SyntaxKind.Identifier) {
-        handlerName = lastArg.getText();
-      }
-    }
-
-    routes.push({ method, path: routePath, filePath, sourceType, handlerName, line });
-  });
-
-  return routes;
 }
 
 /**
@@ -157,9 +96,9 @@ export function analyzeCode(
     const sourceType = getSourceType(filePath);
 
     // ── Routes ────────────────────────────────────────────────────────────────
-    const fileRoutes = extractRoutes(sourceFile, '/repo');
+    const fileRoutes = extractRoutes(sourceFile, filePath, sourceType);
     routes.push(...fileRoutes);
-    const handlers = new Set(fileRoutes.map((r) => r.handlerName).filter((n): n is string => !!n));
+    const handlers = new Set(fileRoutes.map((r) => r.handlerName?.split('.').pop()).filter((n): n is string => !!n));
 
     // ── Functions ─────────────────────────────────────────────────────────────
     sourceFile.getFunctions().forEach((fn) => {

@@ -4,6 +4,8 @@ import ScoreBreakdown from '../components/ScoreBreakdown';
 import RepoOverviewCard from '../components/RepoOverviewCard';
 import HotspotsTable, { HotspotsHeading } from '../components/HotspotsTable';
 import ComparisonPanel from '../components/ComparisonPanel';
+import FixPlanPanel from '../components/FixPlanPanel';
+import ScoreTrend from '../components/ScoreTrend';
 import InlineCode from '../components/InlineCode';
 import { SectionHeading, Stat } from '../components/ui';
 import { severityBadgeClass } from '../lib/utils';
@@ -12,9 +14,12 @@ import type { AnalysisResult } from '../types';
 interface Props {
   result: AnalysisResult;
   onTabChange: (tab: 'testing' | 'configuration') => void;
+  /** Path or URL the scan was started with; scans of the same one form the trend */
+  repositoryPath?: string;
+  onOpenAnalysis?: (id: string) => void;
 }
 
-export default function OverviewPage({ result, onTabChange }: Props) {
+export default function OverviewPage({ result, onTabChange, repositoryPath, onOpenAnalysis }: Props) {
   const { repositoryProfile: meta, testProfile, configHealth, healthScore, priorityFindings, testGaps, routes } = result;
   const criticalGaps = testGaps.filter((g) => g.severity === 'critical').length;
   const issues = configHealth.issues.filter((i) => i.severity !== 'info');
@@ -37,7 +42,7 @@ export default function OverviewPage({ result, onTabChange }: Props) {
         <div role="status" className="flex items-start gap-3 p-4 bg-med border-3 border-ink shadow-nb-sm">
           <AlertTriangle className="w-5 h-5 shrink-0" strokeWidth={2.5} />
           <div className="text-sm">
-            <p className="font-extrabold">Part of the analysis was skipped, so this score may be incomplete:</p>
+            <p className="font-extrabold">Read this score with care:</p>
             <ul className="list-disc pl-5 mt-1 space-y-0.5">{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
           </div>
         </div>
@@ -54,6 +59,7 @@ export default function OverviewPage({ result, onTabChange }: Props) {
       )}
 
       {result.comparison && <ComparisonPanel comparison={result.comparison} />}
+      {repositoryPath && onOpenAnalysis && <ScoreTrend repositoryPath={repositoryPath} analysisId={result.analysisId} onOpen={onOpenAnalysis} />}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="Testing gaps" value={testGaps.length} sub={criticalGaps > 0 ? `${criticalGaps} critical` : 'none critical'}
@@ -65,14 +71,16 @@ export default function OverviewPage({ result, onTabChange }: Props) {
         <Stat label="Untested routes" value={untestedRoutes} sub={`of ${routeTotal} API routes`} fill={untestedRoutes === 0 ? 'bg-ok' : 'bg-high'} />
       </div>
 
+      {result.fixPlan && <FixPlanPanel plan={result.fixPlan} score={healthScore} />}
+
       {priorityFindings.length > 0 && (
         <section>
-          <SectionHeading Icon={Siren} title="Fix these first" count={priorityFindings.length} tone="bg-crit" />
+          <SectionHeading Icon={Siren} title="Biggest risks" count={priorityFindings.length} tone="bg-crit" />
           <ol className="space-y-3">
             {priorityFindings.map((f, i) => (
               <li key={f.id} className="nb-card grid grid-cols-[3rem_1fr]">
                 <span className="flex items-start justify-center pt-4 border-r-3 border-ink font-black text-2xl tabular">{i + 1}</span>
-                <div className="p-4">
+                <div className="p-4 min-w-0 [overflow-wrap:anywhere]">
                   <div className="flex flex-wrap items-center gap-2 mb-1.5">
                     <span className={severityBadgeClass(f.level)}>{f.level}</span>
                     <h4 className="text-base font-extrabold text-ink"><InlineCode text={f.title} /></h4>

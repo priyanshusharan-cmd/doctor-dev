@@ -38,6 +38,17 @@ export function normalizeGitHubUrl(input: string): string {
   return `https://github.com/${ref.owner}/${ref.repo}.git`;
 }
 
+/** Commits fetched with a clone: enough to rank change hotspots and find coupled files. */
+const CLONE_DEPTH = 300;
+
+/**
+ * Arguments for a clone that carries history cheaply: `blob:none` fetches commits and
+ * folder listings for older revisions, but file contents only for the current one.
+ */
+export function cloneArguments(url: string, dir: string): string[] {
+  return ['clone', '--depth', String(CLONE_DEPTH), '--filter=blob:none', '--single-branch', '--no-tags', '--', url, dir];
+}
+
 /**
  * Clone a GitHub repository to a temporary directory.
  * Returns the temp directory path.
@@ -52,7 +63,7 @@ export async function cloneGitHubRepo(repoUrl: string): Promise<string> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `${CLONE_DIR_PREFIX}${ref.owner}__${ref.repo}-`));
 
   try {
-    await execa('git', ['clone', '--depth', '1', '--single-branch', '--no-tags', normalUrl, tmpDir], {
+    await execa('git', cloneArguments(normalUrl, tmpDir), {
       timeout: 120_000,
       // Never block on an interactive credential prompt for private repositories.
       env: { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },

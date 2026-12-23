@@ -16,7 +16,7 @@ export function toMarkdown(result: AnalysisResult, opts: { maxItems?: number } =
     '',
     '| Overall | Testing | Configuration | Security | State |',
     '|:-:|:-:|:-:|:-:|:-:|',
-    `| **${s.overall}** | ${s.testing} | ${s.configuration} | ${s.security} | ${s.state.replace(/_/g, ' ')} |`,
+    `| **${s.overall}** | ${s.notScored?.includes('testing') ? 'n/a' : s.testing} | ${s.configuration} | ${s.security} | ${s.state.replace(/_/g, ' ')} |`,
     '',
   ];
 
@@ -32,9 +32,34 @@ export function toMarkdown(result: AnalysisResult, opts: { maxItems?: number } =
     }
   }
 
+  const ch = result.changes;
+  if (ch) {
+    lines.push(`### This change (${ch.filesChanged} files since \`${cell(ch.base)}\`)`, '');
+    if (ch.untested.length === 0 && ch.findings.length === 0) lines.push('✅ Nothing to fix in the files this change touches.', '');
+    if (ch.untested.length > 0) {
+      lines.push(`**${ch.untested.length} of ${ch.productionFiles} changed production files have no test evidence**`, '');
+      for (const f of ch.untested.slice(0, max)) lines.push(`- \`${f.filePath}\`${f.symbols.length > 0 ? ` — changed ${f.symbols.slice(0, 5).map((n) => `\`${n}\``).join(', ')}` : ''}`);
+      lines.push('');
+    }
+    if (ch.findings.length > 0) {
+      lines.push('| | Finding in a changed file | Where |', '|:-:|---|---|');
+      for (const f of ch.findings.slice(0, max)) lines.push(`| ${ICON[f.severity]} | ${cell(f.title)} | ${f.filePath ? `\`${cell(f.filePath)}${f.line ? `:${f.line}` : ''}\`` : ''} |`);
+      if (ch.findings.length > max) lines.push(`| | …and ${ch.findings.length - max} more | |`);
+      lines.push('');
+    }
+  }
+
   if (priorityFindings.length > 0) {
     lines.push('### Fix first', '');
     for (const f of priorityFindings.slice(0, 5)) lines.push(`- **${f.level.toUpperCase()}** — ${f.title}. ${f.recommendation}`);
+    lines.push('');
+  }
+
+  const plan = result.fixPlan;
+  if (plan) {
+    const reach = plan.stepsToNextGrade ? ` — ${plan.stepsToNextGrade} fix${plan.stepsToNextGrade === 1 ? '' : 'es'} to grade ${plan.steps[plan.stepsToNextGrade - 1].gradeAfter}` : '';
+    lines.push(`### Fastest way up${reach}`, '', '| Gain | Fix | Score after |', '|:-:|---|:-:|');
+    for (const step of plan.steps) lines.push(`| +${step.gain.toFixed(1)} | ${cell(step.title)} | ${step.gradeAfter} ${step.scoreAfter} |`);
     lines.push('');
   }
 

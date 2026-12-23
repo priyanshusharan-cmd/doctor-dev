@@ -33,8 +33,8 @@ jobs:
       - name: Install
         run: npm ci && npm ci --prefix backend && npm ci --prefix frontend
 
-      - name: Typecheck
-        run: npm run typecheck
+      - name: Typecheck and lint
+        run: npm run typecheck && npm run lint
 
       - name: Test
         run: npm test

@@ -71,7 +71,9 @@ export async function readGitHistory(repoPath: string): Promise<GitHistory | nul
       '-C', repoPath, 'log', '--no-merges', '--no-renames', `-n${MAX_COMMITS}`,
       // --relative + `-- .`: paths relative to the analysed folder, even inside a larger repository
       `--format=${RECORD}%H${FIELD}%an${FIELD}%aI`, '--name-only', '--relative', '--', '.',
-    ], { timeout: 30_000, maxBuffer: 64 * 1024 * 1024, env: { GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } });
+    ], { timeout: 30_000, maxBuffer: 64 * 1024 * 1024,
+      // A partial clone must never go back to the network for file contents
+      env: { GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1' } });
     const history = parseGitLog(stdout);
     if (history.activity.commitsAnalyzed === 0) return null;
     const { stdout: shallow } = await execa('git', ['-C', repoPath, 'rev-parse', '--is-shallow-repository'], { timeout: 10_000 }).catch(() => ({ stdout: 'false' }));
@@ -127,7 +129,10 @@ export function findHotspots(history: GitHistory, mappings: TestMapping[], symbo
     .slice(0, limit);
 }
 
+/** Two commits are a file being written and corrected; three are the start of a pattern. */
+const MIN_RISKY_COMMITS = 3;
+
 /** Hotspots with no test evidence: the files most likely to ship a regression. */
 export function riskyHotspots(hotspots: ChangeHotspot[]): ChangeHotspot[] {
-  return hotspots.filter((h) => UNTESTED.has(h.coverageStatus) && h.risk >= 0.2);
+  return hotspots.filter((h) => UNTESTED.has(h.coverageStatus) && h.risk >= 0.2 && h.commits >= MIN_RISKY_COMMITS);
 }

@@ -16,6 +16,8 @@ export interface CliOptions {
   baseline?: string;
   /** Gates count only findings that are new since the baseline */
   newOnly: boolean;
+  /** Review only what changed since this git revision */
+  since?: string;
   vulns: boolean;
   maxItems: number;
   generateTests: boolean;
@@ -26,6 +28,7 @@ export interface CliOptions {
 }
 
 export const USAGE = `Usage: doctor-dev [path | github-url | owner/repo] [options]
+       doctor-dev mcp     Serve scans to coding agents over the Model Context Protocol
 
 Scan a repository for untested code, configuration drift, dependency problems,
 and CI supply-chain risks. Analysis is read-only.
@@ -43,6 +46,8 @@ Quality gates (exit code 1 when they fail)
   --fail-on <level>     Fail on any finding at or above <critical|high|medium|low>
   --baseline <file>     Compare with an earlier --json result: new and fixed findings
   --new-only            With --baseline, --fail-on counts only new findings
+  --since <git-ref>     Review what changed since a branch, tag, or commit, including
+                        uncommitted work; --fail-on counts only findings in those files
 
 Checks
   --vulns               Match lockfile versions against osv.dev (sends package
@@ -98,6 +103,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       case '--vulns': opts.vulns = true; break;
       case '--new-only': opts.newOnly = true; break;
       case '--baseline': opts.baseline = take(); break;
+      case '--since': opts.since = take(); break;
       case '--json': opts.json = take(); break;
       case '--sarif': opts.sarif = take(); break;
       case '--markdown': opts.markdown = take(); break;

@@ -3,7 +3,7 @@ import { severityBadgeClass } from '../lib/utils';
 import { Download, Clock, FlaskConical, Settings2, FileText, Printer, Siren, ArrowRight } from 'lucide-react';
 import HealthScoreCard, { GradeStamp } from '../components/HealthScoreCard';
 import { SectionHeading, Stat } from '../components/ui';
-import ScoreBreakdown from '../components/ScoreBreakdown';
+import AgentCard from '../components/AgentCard';
 import CiIntegrationCard from '../components/CiIntegrationCard';
 import InlineCode from '../components/InlineCode';
 
@@ -53,7 +53,7 @@ export default function ReportPage({ result }: Props) {
       `|--------|-------|`,
       `| **Overall** | **${healthScore.overall}/100** |`,
       `| Grade | **${healthScore.grade}** |`,
-      `| Testing | ${healthScore.testing}/100 |`,
+      `| Testing | ${healthScore.notScored?.includes('testing') ? 'not scored' : `${healthScore.testing}/100`} |`,
       `| Configuration | ${healthScore.configuration}/100 |`,
       `| Security | ${healthScore.security}/100 |`,
       `| State | ${healthScore.state.replace(/_/g, ' ')} |`,
@@ -62,6 +62,10 @@ export default function ReportPage({ result }: Props) {
       ``,
       ...(healthScore.factors ?? []).map((f) => `- **${f.dimension}** ${f.points > 0 ? `+${f.points}` : f.points}: ${f.label}${f.detail ? ` — ${f.detail}` : ''}`),
       ``,
+      ...(result.fixPlan ? [
+        `### Fastest way up`, ``,
+        ...result.fixPlan.steps.map((f, i) => `${i + 1}. **+${f.gain.toFixed(1)}** ${f.title} (${f.gradeAfter} ${f.scoreAfter} after). ${f.action}`), ``,
+      ] : []),
       `---`,
       ``,
       `## 📁 Repository`,
@@ -168,6 +172,8 @@ export default function ReportPage({ result }: Props) {
 
       <CiIntegrationCard analysisId={result.analysisId} score={healthScore}
         fileStem={`doctor-dev-${safeFileName(meta.name)}-${new Date().toISOString().split('T')[0]}`} />
+
+      <AgentCard />
 
       {priorityFindings.length > 0 && (
         <section>

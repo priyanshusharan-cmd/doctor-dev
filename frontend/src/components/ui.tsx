@@ -62,7 +62,7 @@ export function Stat({ label, value, sub, fill = 'bg-card', onClick }: { label: 
     </>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className={`nb-btn ${fill} flex-col items-start justify-start text-left p-4 h-full w-full`}>{body}</button>
+    <button type="button" onClick={onClick} className={`nb-btn gap-0 ${fill} flex-col items-start justify-start text-left p-4 h-full w-full`}>{body}</button>
   ) : (
     <div className={`nb-card ${fill} p-4 h-full`}>{body}</div>
   );

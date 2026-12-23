@@ -28,6 +28,7 @@ export default function App() {
   const [status, setStatus] = useState<AnalysisStatus>('pending');
   const [statusLabel, setStatusLabel] = useState<string>('');
   const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [repositoryPath, setRepositoryPath] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -59,6 +60,7 @@ export default function App() {
 
         if (data.status === 'complete' && data.result) {
           stopPolling();
+          setRepositoryPath(data.repositoryPath);
           setResult(data.result);
           setActiveTab('overview');
         } else if (data.status === 'error') {
@@ -136,6 +138,7 @@ export default function App() {
       if (data.error) setError(data.error);
       
       if (data.status === 'complete' && data.result) {
+        setRepositoryPath(data.repositoryPath);
         setResult(data.result);
         setActiveTab(tab);
       } else if (data.status === 'pending' || data.status === 'scanning' || data.status === 'analyzing_code' || data.status === 'analyzing_tests' || data.status === 'analyzing_config' || data.status === 'prioritizing') {
@@ -169,7 +172,7 @@ export default function App() {
 
     switch (activeTab) {
       case 'overview':
-        return <OverviewPage result={result} onTabChange={(tab) => setActiveTab(tab)} />;
+        return <OverviewPage result={result} onTabChange={(tab) => setActiveTab(tab)} repositoryPath={repositoryPath} onOpenAnalysis={(id) => void handleLoadAnalysis(id)} />;
       case 'testing':
         return <TestingPage result={result} />;
       case 'configuration':

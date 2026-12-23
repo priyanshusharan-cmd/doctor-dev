@@ -119,7 +119,7 @@ export function getAnalysisHandler(req: Request, res: Response): void {
  * GET /api/analyses
  */
 export function listAnalysesHandler(_req: Request, res: Response): void {
-  const all = listAnalyses().map(({ id, status, statusLabel, repositoryPath, createdAt, completedAt, error }) => ({
+  const all = listAnalyses().map(({ id, status, statusLabel, repositoryPath, createdAt, completedAt, error, scores }) => ({
     id,
     status,
     statusLabel,
@@ -127,6 +127,7 @@ export function listAnalysesHandler(_req: Request, res: Response): void {
     createdAt,
     completedAt,
     error,
+    scores,
   }));
   res.json(all);
 }

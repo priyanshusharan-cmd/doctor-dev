@@ -6,13 +6,12 @@ import type {
   TestProfile,
   TestMapping,
   TestGap,
-  GeneratedTest,
   GapSeverity,
   CoverageStatus,
   SymbolImportance,
-  TestFramework,
 } from '../types';
 import type { Reach } from './importGraph';
+import { indexRouteTests } from './routeTests';
 import { isAuthRelated, isAuthRoute, isPaymentRelated, maxImportance } from './importance';
 
 // ─── Test Mapping ─────────────────────────────────────────────────────────────
@@ -161,19 +160,6 @@ function downgrade(sev: GapSeverity): GapSeverity {
   return sev === 'critical' ? 'high' : sev === 'high' ? 'medium' : 'low';
 }
 
-/** Regex that matches a route path as it would appear in a test, with :params as wildcards. */
-function routePattern(routePath: string): RegExp | null {
-  const literal = routePath.replace(/\/+$/, '');
-  if (!literal || literal === '/') return null; // "/" alone appears in every test
-  const escaped = literal
-    .split('/')
-    .map((seg) => (seg.startsWith(':') || /^\{.+\}$/.test(seg) || /^<.+>$/.test(seg) || seg === '*'
-      ? '[^/\'"`\\s?]+'
-      : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-    .join('/');
-  return new RegExp(`${escaped}(?![\\w-])`, 'i');
-}
-
 export interface GapInput {
   symbols: CodeSymbol[];
   routes: RouteInfo[];
@@ -265,12 +251,12 @@ export function findTestingGaps(input: GapInput): TestGap[] {
   }
 
   // ── 3. API routes no test references ─────────────────────────────────────────
-  const corpus = [...input.testContents.values()].join('\n');
+  const routeTests = indexRouteTests(input.testContents);
+  const importedByTest = new Set(input.mappings.filter((m) => m.coverageStatus === 'DIRECTLY_TESTED').map((m) => m.sourceFile));
   for (const route of input.routes) {
     if (route.sourceType !== 'production') continue;
-    const pattern = routePattern(route.path);
-    const referenced = pattern ? pattern.test(corpus) : input.mappings.some((m) => m.sourceFile === route.filePath && m.coverageStatus === 'DIRECTLY_TESTED');
-    if (referenced) continue;
+    const { tested, otherMethods } = routeTests.find(route, importedByTest.has(route.filePath));
+    if (tested) continue;
     const authRoute = isAuthRoute(route.path) || isAuthRelated(route.handlerName ?? '');
     const mutation = /^(POST|PUT|PATCH|DELETE)$/.test(route.method);
     const severity: GapSeverity = authRoute ? 'critical' : mutation ? 'high' : 'medium';
@@ -280,20 +266,25 @@ export function findTestingGaps(input: GapInput): TestGap[] {
       confidence: hasTests ? 0.8 : 0.95,
       category: 'no_test',
       title: `API route not tested: ${route.method} ${route.path}`,
-      description: `The API route \`${route.method} ${route.path}\` defined in \`${route.filePath}\` is not referenced by any test.`,
+      description: `The API route \`${route.method} ${route.path}\` defined in \`${route.filePath}\` is ${otherMethods.length > 0 ? `only called by tests with ${otherMethods.join(', ')}` : 'not referenced by any test'}.`,
       filePath: route.filePath,
       symbolName: route.handlerName,
       lineStart: route.line,
       reason: `${authRoute ? 'Authentication endpoint' : mutation ? 'State-changing endpoint' : 'Public endpoint'} with no test that calls it`,
-      evidence: [`Route defined at ${route.filePath}:${route.line}`, `Path "${route.path}" does not appear in any of ${input.testContents.size} test file(s)`],
+      evidence: [
+        `Route defined at ${route.filePath}:${route.line}${route.localPath ? ` as "${route.localPath}"` : ''}`,
+        otherMethods.length > 0
+          ? `Tests send ${otherMethods.join(', ')} to this path, but never ${route.method}`
+          : `Path "${route.path}" does not appear in any of ${input.testContents.size} test file(s)`,
+      ],
       existingTests: [],
       recommendedTests: [
         `should return 2xx for a valid ${route.method} ${route.path}`,
         `should return 4xx for invalid input to ${route.method} ${route.path}`,
         authRoute ? `should return 401 for unauthenticated ${route.method} ${route.path}` : `should handle missing resources in ${route.method} ${route.path}`,
       ],
-      whyDoctorDevBelievesThis: 'Searched every test file for this route path (route parameters treated as wildcards).',
-      whyUncertain: 'Routes mounted under a prefix or built dynamically may be called with a path that does not contain this literal.',
+      whyDoctorDevBelievesThis: 'Searched every test file for this method and path, with route parameters treated as wildcards.',
+      whyUncertain: 'Tests that build the URL from variables may call this route without its path appearing in the test.',
     });
   }
 
@@ -312,122 +303,4 @@ function recommendedFor(symbol: CodeSymbol, file: string): string[] {
   return tests.slice(0, 4);
 }
 
-// ─── Test Generation ──────────────────────────────────────────────────────────
-
-function frameworkImports(fw: TestFramework): string {
-  switch (fw) {
-    case 'vitest':    return `import { describe, it, expect } from 'vitest';`;
-    case 'jest':      return `import { describe, it, expect } from '@jest/globals';`;
-    case 'mocha':     return `import { describe, it } from 'mocha';\nimport assert from 'node:assert';`;
-    case 'node-test': return `import { describe, it } from 'node:test';\nimport assert from 'node:assert';`;
-    default:          return `import { describe, it, expect } from '@jest/globals';`;
-  }
-}
-
-/** Where a generated test for `targetFile` should live: src/a/b.ts → src/__tests__/a/b.test.ts */
-function testFilePathFor(targetFile: string): string {
-  const ext = path.posix.extname(targetFile);
-  const testExt = ext === '.tsx' ? '.test.tsx' : ext === '.jsx' ? '.test.jsx' : /^\.[mc]?js$/.test(ext) ? '.test.js' : '.test.ts';
-  const withoutSrc = targetFile.replace(/^src\//, '');
-  return `src/__tests__/${stripExtension(withoutSrc)}${testExt}`;
-}
-
-/** Import specifier from the generated test file to the file under test. */
-function importPathFor(testFile: string, targetFile: string): string {
-  const rel = path.posix.relative(path.posix.dirname(testFile), stripExtension(targetFile));
-  return rel.startsWith('.') ? rel : `./${rel}`;
-}
-
-/** The identifier to import for a symbol — `UserService.create` is imported as `UserService`. */
-function importableName(symbolName: string | undefined): string | undefined {
-  const head = symbolName?.split('.')[0];
-  return head && /^[A-Za-z_$][\w$]*$/.test(head) ? head : undefined;
-}
-
-function jsTestCases(gap: TestGap, framework: TestFramework): string {
-  const usesAssert = framework === 'mocha' || framework === 'node-test';
-  return gap.recommendedTests.map((t) => [
-    `  it(${JSON.stringify(t)}, () => {`,
-    `    // TODO: implement`,
-    usesAssert ? `    assert.ok(true);` : `    expect(true).toBe(true);`,
-    `  });`,
-  ].join('\n')).join('\n\n');
-}
-
-function pythonTestCases(gap: TestGap): string {
-  return gap.recommendedTests.map((t) => {
-    const fn = `test_${t.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}`.slice(0, 80);
-    return `def ${fn}():\n    # TODO: implement — ${t}\n    assert True`;
-  }).join('\n\n\n');
-}
-
-/**
- * Generate one test skeleton file per target source file, covering every gap in it.
- * Gaps in the same file share one test file instead of producing duplicate paths.
- * Never writes to disk and never overwrites existing tests.
- */
-export function generateTestsForGaps(gaps: TestGap[], framework: TestFramework): GeneratedTest[] {
-  const byFile = new Map<string, TestGap[]>();
-  for (const gap of gaps) {
-    const list = byFile.get(gap.filePath) ?? [];
-    list.push(gap);
-    byFile.set(gap.filePath, list);
-  }
-
-  const generated: GeneratedTest[] = [];
-  for (const [targetFile, fileGaps] of byFile) {
-    if (targetFile.endsWith('.py')) {
-      const dir = path.posix.dirname(targetFile);
-      const module = stripExtension(targetFile).replace(/\//g, '.');
-      const names = [...new Set(fileGaps.flatMap((g) => (g.symbolNames ?? [g.symbolName]).map(importableName)).filter((n): n is string => !!n))];
-      const content = [
-        names.length > 0 ? `from ${module} import ${names.join(', ')}` : `import ${module}`,
-        '',
-        '',
-        fileGaps.map(pythonTestCases).join('\n\n\n'),
-        '',
-      ].join('\n');
-      generated.push({
-        gapId: fileGaps[0].id,
-        filePath: `tests/${dir === '.' ? '' : `${dir.replace(/^src\/?/, '')}/`}test_${path.posix.basename(stripExtension(targetFile))}.py`.replace(/\/\//g, '/'),
-        content,
-        targetFile,
-        targetSymbol: fileGaps[0].symbolName,
-        framework: 'pytest',
-      });
-      continue;
-    }
-
-    const testFile = testFilePathFor(targetFile);
-    const names = [...new Set(fileGaps.flatMap((g) => (g.symbolNames ?? [g.symbolName]).map(importableName)).filter((n): n is string => !!n))];
-    const importLine = names.length > 0
-      ? `import { ${names.join(', ')} } from '${importPathFor(testFile, targetFile)}';`
-      : `// Route handlers in ${targetFile} — exercise them through your HTTP test client (e.g. supertest).`;
-    const blocks = fileGaps.map((gap) => {
-      const title = gap.symbolName ?? gap.title.replace(/^[^:]+:\s*/, '');
-      return `describe(${JSON.stringify(title)}, () => {\n${jsTestCases(gap, framework)}\n});`;
-    });
-
-    generated.push({
-      gapId: fileGaps[0].id,
-      filePath: testFile,
-      content: `${frameworkImports(framework)}\n${importLine}\n\n${blocks.join('\n\n')}\n`,
-      targetFile,
-      targetSymbol: fileGaps[0].symbolName,
-      framework,
-    });
-  }
-  return generated;
-}
-
-/**
- * Generate a test file skeleton for a single gap.
- * Does not overwrite existing tests.
- */
-export function generateTestForGap(
-  gap: TestGap,
-  framework: TestFramework,
-  _repoPath?: string,
-): GeneratedTest {
-  return generateTestsForGaps([gap], framework)[0];
-}
+export { generateTestForGap, generateTestsForGaps } from './testGenerator';

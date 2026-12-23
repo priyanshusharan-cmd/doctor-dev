@@ -1,7 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import fg from 'fast-glob';
+import { repoGlob } from '../utils/repoFiles';
 import { parseJsonSafe, readFileSafe } from '../utils/security';
+import { loadPathAliases } from './pathAliases';
 
 // A lightweight, regex-based module graph for JavaScript/TypeScript and Python.
 // It answers one question for TestPilot: which production files does each test load,
@@ -11,13 +12,14 @@ import { parseJsonSafe, readFileSafe } from '../utils/security';
 const JS_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 const JS_FILE_RE = /\.(?:[mc]?[jt]sx?)$/i;
 
-const ESM_FROM_RE = /\b(?:import|export)\s+(?:type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?['"]([^'"\n]+)['"]/g;
+// Import lists are bounded: an unbounded one makes a hostile file take quadratic time
+const ESM_FROM_RE = /\b(?:import|export)\s+(?:type\s+)?(?:[\w*{}\s,$]{1,3000}?\sfrom\s+)?['"]([^'"\n]+)['"]/g;
 const REQUIRE_RE = /\brequire\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g;
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g;
 const JEST_MOCK_RE = /\b(?:jest|vi)\.(?:mock|requireActual|importActual)\s*\(\s*['"]([^'"\n]+)['"]/g;
 const PY_IMPORT_RE = /^[ \t]*import[ \t]+([\w.]+(?:[ \t]*,[ \t]*[\w.]+)*)/gm;
 // Names are either parenthesized (may span lines) or run to the end of the same line.
-const PY_FROM_RE = /^[ \t]*from[ \t]+(\.*[\w.]*)[ \t]+import[ \t]+(?:\(([^)]*)\)|([^\n#;]+))/gm;
+const PY_FROM_RE = /^[ \t]*from[ \t]+(\.*[\w.]*)[ \t]+import[ \t]+(?:\(([^()]{0,5000})\)|([^\n#;]+))/gm;
 
 /** Extract raw import specifiers from a source file. */
 export function extractSpecifiers(content: string, filePath: string): string[] {
@@ -89,7 +91,7 @@ export async function createResolver(repoPath: string, knownFiles: Set<string>):
   const has = (rel: string): boolean => knownFiles.has(rel);
 
   // Local packages (root + workspaces), skipping dependencies.
-  const pkgFiles = await fg(['package.json', '**/package.json'], {
+  const pkgFiles = await repoGlob(['package.json', '**/package.json'], {
     cwd: repoPath, ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/.git/**'], deep: 5, suppressErrors: true,
   });
   const localPackages: LocalPackage[] = [];
@@ -101,22 +103,12 @@ export async function createResolver(repoPath: string, knownFiles: Set<string>):
   }
   localPackages.sort((a, b) => b.name.length - a.name.length);
 
-  // tsconfig "paths" aliases such as "@/*" → "src/*"
-  const aliases: Array<{ prefix: string; targets: string[] }> = [];
-  const tsconfig = parseJsonSafe<{ compilerOptions?: { baseUrl?: string; paths?: Record<string, string[]> } }>(
-    (readFileSafe(path.join(repoPath, 'tsconfig.json')) ?? '').replace(/^\s*\/\/.*$/gm, ''),
-  );
-  const baseUrl = tsconfig?.compilerOptions?.baseUrl ?? '.';
-  for (const [pattern, targets] of Object.entries(tsconfig?.compilerOptions?.paths ?? {})) {
-    aliases.push({
-      prefix: pattern.replace(/\*$/, ''),
-      targets: targets.map((t) => path.posix.normalize(path.posix.join(baseUrl, t.replace(/\*$/, '')))),
-    });
-  }
+  // tsconfig/jsconfig `paths`, `baseUrl`, and package.json `imports`, scoped to their folder
+  const aliases = await loadPathAliases(repoPath);
 
   // Python import roots: the repo, src/, and every directory holding a project file
   // (e.g. backend/pyproject.toml makes "backend/app/x.py" importable as "app.x").
-  const projectFiles = await fg(['**/pyproject.toml', '**/setup.py', '**/setup.cfg'], {
+  const projectFiles = await repoGlob(['**/pyproject.toml', '**/setup.py', '**/setup.cfg'], {
     cwd: repoPath, ignore: ['**/node_modules/**', '**/.git/**', '**/.venv/**', '**/venv/**'], deep: 4, suppressErrors: true,
   });
   const pythonRoots = [...new Set(['', 'src/', 'lib/', ...(fs.existsSync(path.join(repoPath, 'python')) ? ['python/'] : []),
@@ -185,7 +177,11 @@ export async function createResolver(repoPath: string, knownFiles: Set<string>):
       return has(`${modulePath}.py`) ? `${modulePath}.py` : has(`${modulePath}/__init__.py`) ? `${modulePath}/__init__.py` : null;
     }
     modulePath = spec.replace(/\./g, '/');
-    for (const root of pythonRoots) {
+    // Closest folder first: in a monorepo `backend/tests` importing `app.main` means backend/app,
+    // whichever file (pyproject, pytest.ini, a Dockerfile) puts backend/ on the path.
+    const ancestors: string[] = [];
+    for (let dir = path.posix.dirname(fromFile); dir !== '.' && dir !== '/'; dir = path.posix.dirname(dir)) ancestors.push(`${dir}/`, `${dir}/src/`);
+    for (const root of [...ancestors, ...pythonRoots]) {
       if (has(`${root}${modulePath}.py`)) return `${root}${modulePath}.py`;
       if (has(`${root}${modulePath}/__init__.py`)) return `${root}${modulePath}/__init__.py`;
     }
@@ -199,13 +195,9 @@ export async function createResolver(repoPath: string, knownFiles: Set<string>):
       if (spec.startsWith('.') || spec.startsWith('/')) {
         return probe(path.posix.join(path.posix.dirname(fromFile), spec));
       }
-      for (const alias of aliases) {
-        if (alias.prefix && spec.startsWith(alias.prefix)) {
-          for (const target of alias.targets) {
-            const hit = probe(path.posix.join(target, spec.slice(alias.prefix.length)));
-            if (hit) return hit;
-          }
-        }
+      for (const target of aliases.match(fromFile, spec) ?? []) {
+        const hit = probe(target);
+        if (hit) return hit;
       }
       return resolvePackage(spec);
     },
@@ -234,6 +226,23 @@ export function buildImportGraph(
     graph.set(file, targets);
   }
   return graph;
+}
+
+/**
+ * pytest loads every conftest.py from the repository root down to a test's folder without
+ * an import, so the application a conftest fixture builds is exercised by those tests.
+ */
+export function linkConftests(graph: ImportGraph, testFiles: string[]): void {
+  const conftests = [...graph.keys()].filter((f) => path.posix.basename(f) === 'conftest.py');
+  if (conftests.length === 0) return;
+  for (const test of testFiles) {
+    if (!test.endsWith('.py')) continue;
+    for (const conftest of conftests) {
+      const dir = path.posix.dirname(conftest);
+      if (conftest === test || (dir !== '.' && !test.startsWith(`${dir}/`))) continue;
+      graph.set(test, (graph.get(test) ?? new Set()).add(conftest));
+    }
+  }
 }
 
 export interface Reach {

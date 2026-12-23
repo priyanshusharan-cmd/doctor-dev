@@ -33,12 +33,14 @@ controllers/  Route handler logic
 services/     Orchestration (pipeline)
 analyzers/
   repository/ Stack detection, metadata extraction
+  languages/  Adapters: JS/TS, Python, Go, Java/Kotlin, Rust (symbols, routes, file links)
   testing/    Test-gap detection, coverage estimation
   config/     Env vars, Docker, CI, port, secret scanning
   runtime/    Node version, engine compatibility
 cli/          Terminal report, quality gates, GitHub annotations
+mcp/          Model Context Protocol server for coding agents (stdio)
 runners/      Controlled test execution (execa-based)
-models/       In-memory session store
+models/       Analysis store, archived on disk (.doctor-dev/)
 types/        Shared TypeScript types (single source of truth)
 utils/        Shared helpers
 security/     Secret redaction, path sanitization
@@ -115,7 +117,8 @@ Repository
 - All env var values must be redacted: show key names only, not values.
 - Secret detection must flag: `API_KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `PRIVATE_KEY`,
   `CREDENTIAL`, `AUTH`, `ACCESS_KEY` in variable names (case-insensitive).
-- Never execute arbitrary user-supplied shell commands.
+- Never execute arbitrary user-supplied shell commands. A git revision or URL from the user must never be read as an option.
+- MCP mode writes only protocol messages to stdout.
 - Use only detected project scripts (e.g. `npm test`, `yarn test`) for test execution.
 - Sanitize all file paths: prevent directory traversal (`../`, absolute paths outside repo).
 - Reject paths pointing outside the designated analysis working directory.
@@ -127,9 +130,12 @@ Repository
 - Analyze real files — no hardcoded demo results in the main analysis pipeline.
 - Demo/seed data lives **only** in `demo-repository/`.
 - Analysis is read-only: Doctor Dev never modifies the target repository.
+- Find files with `repoGlob` (utils/repoFiles.ts), never raw fast-glob: it leaves out what git ignores.
 - AST-based analysis (ts-morph) is preferred over regex for structural queries.
 - Regex is acceptable for config file scanning and pattern matching.
 - All analysis results are structured JSON. Do not return unstructured text blobs.
+- A finding must be true on real repositories: before adding a check, run it on several and remove its false alarms.
+- Generated tests never contain an assertion that passes without checking anything; use `todo` or a skip.
 - Coverage estimation is heuristic (file/symbol-level), not instrumented — label it as such.
 
 ---

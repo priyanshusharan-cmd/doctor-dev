@@ -10,6 +10,7 @@ import { toMarkdown } from '../services/markdown';
 import { serializeResult } from '../services/serialize';
 import { compareScans } from '../services/compare';
 import { loadConfig } from '../services/config';
+import { serveMcp } from '../mcp/server';
 import { VERSION } from '../version';
 import { USAGE, parseArgs, type CliOptions } from './args';
 import { evaluateGates } from './gates';
@@ -67,6 +68,11 @@ function emit(result: AnalysisResult, opts: CliOptions, rendered: () => string):
 
 /** Run the CLI. Returns the process exit code. */
 export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
+  // `./mcp` still scans a folder of that name
+  if (argv[0] === 'mcp' && argv.length === 1) {
+    await serveMcp(env.INIT_CWD ?? process.cwd());
+    return 0;
+  }
   let opts: CliOptions;
   try {
     opts = parseArgs(argv, env, Boolean(process.stdout.isTTY));
@@ -101,6 +107,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
       generateTests: opts.generateTests,
       checkVulnerabilities: opts.vulns || undefined,
       isRemote: Boolean(clone),
+      since: opts.since,
       onStatus: (_status, label) => progress(`${label}…`),
     });
     if (baseline) result.comparison = compareScans(baseline, result);

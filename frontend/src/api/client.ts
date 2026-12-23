@@ -1,4 +1,4 @@
-import type { AnalysisResult } from '../types';
+import type { AnalysisResult, ScoreSummary } from '../types';
 
 // Combined deployments use /api; retain the override until the old static site is retired.
 const BASE = import.meta.env.VITE_API_URL || '/api';
@@ -27,6 +27,8 @@ export interface AnalysisPollResponse {
   repositoryPath: string;
   createdAt: string;
   error?: string;
+  /** Present in lists, for finished analyses */
+  scores?: ScoreSummary;
   result?: AnalysisResult;
 }
 

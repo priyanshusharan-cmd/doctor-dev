@@ -41,7 +41,12 @@ export default function HealthScoreCard({ score }: Props) {
         </div>
 
         <dl className="space-y-3">
-          {DIMENSIONS.map(({ key, label, weight }) => (
+          {DIMENSIONS.map(({ key, label, weight }) => score.notScored?.includes(key) ? (
+            <div key={key} className="flex items-baseline justify-between">
+              <dt className="text-sm font-extrabold text-ink">{label}</dt>
+              <dd className="text-sm font-bold text-muted">not scored: no code found</dd>
+            </div>
+          ) : (
             <div key={key}>
               <div className="flex items-baseline justify-between mb-1">
                 <dt className="text-sm font-extrabold text-ink">{label} <span className="font-medium text-faint text-xs">· {weight}</span></dt>

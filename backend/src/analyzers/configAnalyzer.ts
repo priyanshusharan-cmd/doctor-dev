@@ -359,6 +359,15 @@ export function categorizeEnvVar(name: string): EnvVarCategory {
     return 'NODE_RUNTIME';
   }
 
+  // Process launchers and orchestrators set these for every worker (torchrun, SLURM, Kubernetes, Lambda, …)
+  if (
+    ['RANK', 'LOCAL_RANK', 'WORLD_SIZE', 'LOCAL_WORLD_SIZE', 'GROUP_RANK', 'NODE_RANK', 'MASTER_ADDR', 'MASTER_PORT',
+      'CUDA_VISIBLE_DEVICES', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'POD_NAME', 'POD_IP', 'DYNO', 'PORT'].includes(upper) ||
+    /^(?:SLURM_|OMPI_|TORCHELASTIC_|KUBERNETES_|AWS_LAMBDA_|LAMBDA_|K_SERVICE|K_REVISION|GAE_|WEBSITE_|INVOCATION_ID|PYTORCH_)/.test(upper)
+  ) {
+    return 'TOOLING';
+  }
+
   // 4. Test
   if (
     upper.startsWith('JEST_') ||

@@ -46,6 +46,6 @@ This document records the results of benchmarking the Doctor Dev repository heal
 
 ## Limitations & Future Extensions
 
-1. **Additional Language ASTs**: Java, Go, Rust, and C# adapters can be expanded with Tree-sitter or external AST tools. Python adapter now supports function, class, route, and pytest discovery.
+1. **Additional languages**: Go, Java, Kotlin, and Rust have adapters since 1.2, based on patterns rather than a full parser. C#, Ruby, and PHP do not yet.
 2. **Actual Coverage Parsers**: Real LCOV and `coverage-summary.json` parsers are now active.
 3. **Advanced Framework Mapping**: Framework-specific routing models can be registered per framework.

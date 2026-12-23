@@ -74,7 +74,12 @@ export interface CodeSymbol {
 
 export interface RouteInfo {
   method: string;
+  /** Path the application serves, mount prefixes included */
   path: string;
+  /** Path as written in the router file, when it differs */
+  localPath?: string;
+  /** Whether a test sends this method to this path (production routes only) */
+  tested?: boolean;
   filePath: string;
   handlerName?: string;
   line: number;
@@ -305,7 +310,31 @@ export interface HealthScore {
   grade: 'A' | 'B' | 'C' | 'D' | 'F';
   /** Why each dimension has its value, largest deductions first */
   factors: ScoreFactor[];
+  /** Dimensions with nothing to measure; left out of `overall` */
+  notScored?: ScoreDimension[];
 }
+
+/** One fix and what it is worth, given the fixes before it. */
+export interface FixStep {
+  title: string;
+  action: string;
+  dimension: ScoreDimension;
+  filePath?: string;
+  line?: number;
+  quickFix: boolean;
+  gain: number;
+  scoreAfter: number;
+  gradeAfter: HealthScore['grade'];
+}
+
+/** The few fixes that raise the score most, in order. */
+export interface FixPlan {
+  steps: FixStep[];
+  stepsToNextGrade?: number;
+}
+
+/** Scores kept for history lists and trends. */
+export type ScoreSummary = Pick<HealthScore, 'overall' | 'testing' | 'configuration' | 'security' | 'grade' | 'notScored'> & { issues: number; gaps: number };
 
 /** How much of the production code has test evidence. */
 export interface TestEvidenceSummary {
@@ -459,6 +488,7 @@ export interface AnalysisResult {
   configHealth: ConfigHealth;
   priorityFindings: PriorityFinding[];
   healthScore: HealthScore;
+  fixPlan?: FixPlan;
   testRunResult?: TestRunResult;
   testEvidence?: TestEvidenceSummary;
   dependencyReport?: DependencyReport;

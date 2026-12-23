@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { FlaskConical, Route, FileCode2, GitCommitHorizontal, CheckCircle2, ChevronDown, ListChecks, Target } from 'lucide-react';
+import { FlaskConical, FileCode2, GitCommitHorizontal, CheckCircle2, ChevronDown, ListChecks, Target } from 'lucide-react';
 import TestGapCard from '../components/TestGapCard';
 import HotspotsTable, { HotspotsHeading } from '../components/HotspotsTable';
+import RoutesPanel from '../components/RoutesPanel';
 import TeamHistoryPanel from '../components/TeamHistoryPanel';
 import { EmptyState, SectionHeading, Stat } from '../components/ui';
 import { shortPath, severityFill } from '../lib/utils';
@@ -12,7 +13,6 @@ interface Props { result: AnalysisResult }
 type SortBy = 'severity' | 'confidence' | 'category';
 const GAPS_PREVIEW = 8;
 const SEVERITY_ORDER: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
-const METHOD_FILL: Record<string, string> = { GET: 'bg-ok', POST: 'bg-info', PUT: 'bg-med', PATCH: 'bg-high', DELETE: 'bg-crit' };
 
 export default function TestingPage({ result }: Props) {
   const { testProfile, testGaps, generatedTests, routes, repositoryProfile } = result;
@@ -26,8 +26,6 @@ export default function TestingPage({ result }: Props) {
   const pct = testProfile.coverage.status === 'ACTUAL_COVERAGE' ? testProfile.coverage.percentage : undefined;
   const evidencePct = evidence && evidence.productionFiles > 0 ? Math.round(evidence.weightedRatio * 100) : undefined;
 
-  const untestedRouteKeys = new Set(testGaps.filter((g) => g.title.startsWith('API route not tested: ')).map((g) => `${g.filePath}:${g.lineStart}`));
-  const untestedRoutes = routes.filter((r) => untestedRouteKeys.has(`${r.filePath}:${r.line}`));
   const counts = (['critical', 'high', 'medium', 'low'] as const).map((s) => [s, testGaps.filter((g) => g.severity === s).length] as const);
 
   const shown = testGaps
@@ -145,20 +143,7 @@ export default function TestingPage({ result }: Props) {
 
       <TeamHistoryPanel knowledge={result.knowledge} coupling={result.coupling} />
 
-      {untestedRoutes.length > 0 && (
-        <section>
-          <SectionHeading Icon={Route} title="API routes no test calls" count={`${untestedRoutes.length} of ${routes.length}`} tone="bg-high" />
-          <div className="nb-card divide-y-2 divide-ink/10">
-            {untestedRoutes.map((route, i) => (
-              <div key={i} className="flex items-center gap-3 px-4 py-2.5">
-                <span className={`nb-badge w-16 justify-center ${METHOD_FILL[route.method] ?? 'bg-card'}`}>{route.method}</span>
-                <span className="font-mono text-sm font-bold text-ink flex-1 truncate">{route.path}</span>
-                <span className="text-xs font-mono text-muted hidden sm:block">{shortPath(route.filePath)}:{route.line}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <RoutesPanel routes={routes} />
 
       {generatedTests.length > 0 && (
         <section>
