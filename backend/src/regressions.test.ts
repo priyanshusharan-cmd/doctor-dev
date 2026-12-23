@@ -125,10 +125,10 @@ describe('generated tests', () => {
       gap({ id: 'b', filePath: 'src/auth/authRouter.ts', symbolName: 'AuthService.verify' }),
     ], 'jest');
     expect(tests).toHaveLength(1);
-    expect(tests[0].filePath).toBe('src/__tests__/auth/authRouter.test.ts');
-    expect(tests[0].content).toContain("import { login, AuthService } from '../../auth/authRouter';");
+    expect(tests[0].filePath).toBe('src/auth/authRouter.test.ts');
+    expect(tests[0].content).toContain("import { login, AuthService } from './authRouter';");
     // Quotes in test names must not break the generated source
-    expect(tests[0].content).toContain('it("should handle the user\'s input"');
+    expect(tests[0].content).toContain('it.todo("should handle the user\'s input")');
   });
 
   it('writes pytest skeletons for Python files', () => {
@@ -180,6 +180,6 @@ describe('priority findings', () => {
     const [finding] = buildPriorityFindings([
       gap({ id: 'r', severity: 'high', title: 'API route not tested: GET /users' }),
     ], []).filter((f) => f.title.includes('API route'));
-    expect(finding.description).toBe('Routes including GET /users are not covered by any detected test.');
+    expect(finding.description).toBe('GET /users: no test sends a request there.');
   });
 });

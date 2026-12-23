@@ -21,15 +21,20 @@ export function evaluateGates(result: AnalysisResult, gates: { failUnder?: numbe
   }
   if (gates.failOn !== undefined) {
     const min = RANK[gates.failOn];
-    const scope = gates.newOnly && result.comparison ? ' new' : '';
-    const hits = gates.newOnly && result.comparison
-      ? result.comparison.newFindings.filter((f) => RANK[f.severity] >= min)
+    // New since the baseline and located in changed files: both filters apply when both were asked for
+    const fresh = gates.newOnly && result.comparison ? result.comparison.newFindings : undefined;
+    const inChanges = result.changes && new Set(result.changes.findings.map((f) => f.key));
+    const scoped = fresh ? fresh.filter((f) => !inChanges || inChanges.has(f.key)) : result.changes?.findings;
+    const scope = fresh ? ' new' : result.changes ? ` in changed files` : '';
+    const hits = scoped
+      ? scoped.filter((f) => RANK[f.severity] >= min)
       : [
           ...result.configHealth.issues.filter((i) => RANK[i.severity] >= min),
           ...result.testGaps.filter((g) => RANK[g.severity] >= min),
         ];
-    if (hits.length > 0) failures.push(`${hits.length}${scope} finding(s) at or above --fail-on ${gates.failOn}`);
-    else passes.push(`No${scope} findings at or above --fail-on ${gates.failOn}`);
+    const what = scope === ' new' ? 'new finding(s)' : `finding(s)${scope}`;
+    if (hits.length > 0) failures.push(`${hits.length} ${what} at or above --fail-on ${gates.failOn}`);
+    else passes.push(`No ${what.replace('(s)', 's')} at or above --fail-on ${gates.failOn}`);
   }
   return { passed: failures.length === 0, failures, passes };
 }

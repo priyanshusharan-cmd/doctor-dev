@@ -16,7 +16,7 @@ export default function ScoreBreakdown({ score }: { score: HealthScore }) {
 
   return (
     <section>
-      <SectionHeading Icon={Scale} title="Why this score" hint="overall = 45% testing + 30% configuration + 25% security" tone="bg-med" />
+      <SectionHeading Icon={Scale} title="Why this score" hint={score.notScored?.includes('testing') ? 'overall = configuration and security only' : 'overall = 45% testing + 30% configuration + 25% security'} tone="bg-med" />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {DIMENSIONS.map(({ id, label, weight, Icon, tone }) => {
           const items = factors.filter((f) => f.dimension === id);
@@ -26,7 +26,9 @@ export default function ScoreBreakdown({ score }: { score: HealthScore }) {
                 <Icon className="w-4 h-4" strokeWidth={2.5} />
                 <span className="font-extrabold text-ink">{label}</span>
                 <span className="text-xs font-bold text-ink/80">{weight}</span>
-                <span className={`ml-auto px-2 py-0.5 border-2 border-ink font-mono font-bold tabular ${scoreFill(score[id])}`}>{score[id]}</span>
+                <span className={`ml-auto px-2 py-0.5 border-2 border-ink font-mono font-bold tabular ${score.notScored?.includes(id) ? 'bg-card' : scoreFill(score[id])}`}>
+                  {score.notScored?.includes(id) ? 'n/a' : score[id]}
+                </span>
               </div>
               {items.length === 0 ? (
                 <p className="p-4 text-sm font-bold text-ink">No deductions.</p>

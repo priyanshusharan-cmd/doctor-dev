@@ -13,7 +13,7 @@ From your first scan to a quality gate on every pull request.
 ## Contents
 
 1. [What Doctor Dev does](#1-what-doctor-dev-does)
-2. [Three ways to use it](#2-three-ways-to-use-it)
+2. [Ways to use it](#2-ways-to-use-it)
 3. [Your first scan](#3-your-first-scan)
 4. [Scan options](#4-scan-options)
 5. [Overview](#5-overview)
@@ -53,16 +53,17 @@ Every finding comes with evidence. No AI model writes the results. The same code
 | Known risks in GitHub Actions | Replace a security audit |
 | Declared, missing and vulnerable packages | Change anything in your repository |
 
-It goes deepest on **JavaScript and TypeScript**, then **Python**. For other languages it still reads the
-project's metadata, containers, workflows and documentation.
+It goes deepest on **JavaScript and TypeScript**, then **Python**, **Go**, **Java**, **Kotlin** and **Rust**. For
+other languages it still reads the project's metadata, containers, workflows and documentation.
 
-## 2. Three ways to use it
+## 2. Ways to use it
 
 | Way | Best for | Needs |
 |---|---|---|
 | [The website](https://doctor-dev.onrender.com) | A quick look at a public repository | Nothing |
 | On your computer | Private code, running tests | Node.js 22, npm 10, Git |
 | GitHub Action or terminal | Checking every change | A workflow file |
+| Coding agent | Letting an agent check its own work | A local copy and [this setup](../README.md#-give-it-to-your-coding-agent) |
 
 **Private repositories:** scan them on your own computer. The website can only fetch public ones, and
 everyone who uses it shares one history of recent scans.
@@ -72,7 +73,7 @@ everyone who uses it shares one history of recent scans.
 1. Open the website. If it was asleep, the first load takes up to a minute.
 2. Paste a public address such as `https://github.com/expressjs/express`, or just `expressjs/express`.
 3. Start the check. The page shows each stage as it runs.
-4. Read the grade, then **Fix first**.
+4. Read the grade, then the list of fixes that raise it most.
 5. Open one finding and look at its evidence.
 
 To see a repository with plenty wrong, choose the demo. It is broken on purpose.
@@ -92,7 +93,9 @@ To see a repository with plenty wrong, choose the demo. It is broken on purpose.
 | Grade and score | One number from testing, configuration and security |
 | Since the last scan | What got better or worse. Appears from the second scan of the same repository. |
 | Critical and high risks | How much needs attention soon |
-| **Fix first** | The short list, in order |
+| Score over time | Your trend. Appears from the third scan, once the score has moved. |
+| **Fixes to the next grade** | The few fixes that add the most points, in order |
+| **Biggest risks** | What could go wrong, most serious first |
 | Profile | Language, framework, package manager, test runner, Node version, monorepo or not |
 | **Why this score** | Every deduction, with its size |
 
@@ -107,6 +110,7 @@ labels it *Actual Coverage*.
 | Panel | Tells you |
 |---|---|
 | Gaps | Files, routes and login or payment code without enough tests |
+| **API routes** | Every route at its full address, and whether a test calls it with that method |
 | **Change hotspots** | Files that change often, are complicated and have no tests. Bugs like it there. |
 | **Bus factor** | How many people could leave before most files have nobody who knows them |
 | Busy files only one person has touched | Good candidates for a review or pairing |
@@ -124,7 +128,8 @@ Called *ConfigDoctor* in the app.
 | Area | Examples |
 |---|---|
 | Environment variables | Used in code but missing from `.env.example` |
-| Docker and Compose | Ports that disagree, running as root, installs that aren't repeatable |
+| Docker and Compose | Builds that can't succeed, ports that disagree, running as root, no `.dockerignore` |
+| Versions | Node.js or Python versions that disagree, or no longer get security fixes |
 | CI | Tests that never run, a Node version that conflicts with `package.json` |
 | Documentation | Commands in the README that don't exist |
 | Dependencies | Packages used but not declared, development packages needed in production |
@@ -149,8 +154,8 @@ the file isn't enough, because Git keeps the old version.
 | Badge | Your README |
 | Workflow | A ready GitHub Actions file to copy |
 
-Every view has its own address, but results live in the server's memory. A link stops working when the
-server restarts. Download the report to keep it.
+Every view has its own address. On the website, results live in the server's memory, so a link stops working
+when the server restarts. Download the report to keep it. On your own computer, the last 50 are saved.
 
 ## 10. Reading a finding
 
@@ -216,6 +221,8 @@ Open <http://localhost:5173>.
 | `FRONTEND_URL` | Where the dashboard runs in development |
 | `DOCTOR_DEV_ALLOWED_ROOTS` | Folders you allow it to scan, separated by commas |
 | `DOCTOR_DEV_MAX_CONCURRENT` | Scans at the same time, 3 by default |
+| `DOCTOR_DEV_DATA_DIR` | Where past scans are saved, `.doctor-dev/` by default. `off` saves nothing. |
+| `HOST` | Who can reach it: only this computer by default |
 
 **To scan your own folders**, add their parent, for example `DOCTOR_DEV_ALLOWED_ROOTS=/Users/you/code`.
 Everything outside is refused on purpose.
@@ -226,12 +233,14 @@ Everything outside is refused on purpose.
 npm run scan -- .
 npm run scan -- expressjs/express
 npm run scan -- /path/to/project --fail-under 75 --markdown summary.md
+npm run scan -- . --since main --fail-on high
 ```
 
 | Option | Effect |
 |---|---|
 | `--fail-under <score>` | Fails below this score |
 | `--fail-on <severity>` | Fails on any finding this bad or worse |
+| `--since <branch>` | Reviews only the files changed since then, uncommitted work included |
 | `--baseline <file>` | Compares with an earlier `--json` result |
 | `--new-only` | Fails only because of new findings |
 | `--vulns` | Checks packages against osv.dev |
@@ -263,7 +272,8 @@ jobs:
           fetch-depth: 0
       - uses: priyanshusharan-cmd/doctor-dev@main
         with:
-          fail-under: 70
+          fail-on: high
+          changed-only: true
           sarif: doctor-dev.sarif
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
@@ -271,12 +281,14 @@ jobs:
           sarif_file: doctor-dev.sarif
 ```
 
-Findings appear on the changed lines, with a summary on the job page. Replace `@main` with a commit SHA once
+With `changed-only`, a pull request answers only for the files it changes. Findings appear on those files, with
+a summary on the job page. Replace `@main` with a commit SHA once
 you rely on it, so that an update can't surprise you.
 
 ## 16. Adopt it on an old project
 
-An old project may start with a D. Don't block everyone on day one.
+An old project may start with a D. Don't block everyone on day one. The simplest way is `changed-only` from
+[section 15](#15-run-it-on-every-pull-request). To track every finding instead, use a baseline:
 
 1. Scan once and keep the result: `npm run scan -- . --json baseline.json`
 2. Commit `baseline.json`.
@@ -351,7 +363,7 @@ a public copy shows its recent scans to everyone. Keep a copy for private code i
 | A very large repository times out | Clone it yourself and scan the folder |
 | No hotspots or bus factor | The clone has no history |
 | Everything counts as untested | Tests may start the app from outside. Add a coverage report. |
-| An old link shows nothing | The server restarted. Scan again. |
+| An old link shows nothing | The website restarted. Scan again. |
 | `npm run dev` fails | Check `node --version`. It needs 22 or newer. |
 
 ## 22. Glossary

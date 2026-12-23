@@ -1,5 +1,5 @@
 import { resolveRepoPath } from '../utils/security';
-import { createAnalysis, getAnalysis, listAnalyses, setStatus, setResult, setError } from '../models/analysisStore';
+import { createAnalysis, previousAnalysis, setStatus, setResult, setError } from '../models/analysisStore';
 import { compareScans } from './compare';
 import { isGitHubUrl, cloneGitHubRepo, cleanupClone } from './githubService';
 import { runAnalysisPipeline } from './pipeline';
@@ -67,9 +67,8 @@ async function runInBackground(
         process.stderr.write(`${JSON.stringify({ service: 'doctor-dev', event: 'stage_failed', analysisId: id, stage, error })}\n`);
       },
     });
-    // Compare with the most recent earlier scan of the same repository held by this server
-    const target = getAnalysis(id)?.repositoryPath;
-    const previous = listAnalyses().find((a) => a.id !== id && a.status === 'complete' && a.result && a.repositoryPath === target);
+    // Compare with the most recent earlier scan of the same repository this server knows about
+    const previous = previousAnalysis(id);
     if (previous?.result) result.comparison = compareScans(previous.result, result);
     setResult(id, result);
   } finally {

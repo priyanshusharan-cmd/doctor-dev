@@ -1,11 +1,12 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { builtinModules } from 'node:module';
-import fg from 'fast-glob';
+import { repoGlob } from '../utils/repoFiles';
 import { parseJsonSafe, readFileSafe } from '../utils/security';
 import { getSourceType } from './codeAnalyzer';
 import { issue } from './issue';
 import { isCodeAt } from '../utils/code';
+import { loadPathAliases } from './pathAliases';
 import type { ConfigIssue, DependencyProblem, DependencyReport, PackageManager, QuickFix, RepositoryProfile } from '../types';
 
 // Compares the packages code imports with the package.json that has to provide them,
@@ -26,7 +27,10 @@ const BUNDLE_SCRIPT_RE = /\b(?:vite\s+build|webpack|rollup|esbuild|tsup|ncc\s+bu
 /** Runtime dependencies used without an import (CSS, ORM drivers loaded by name, polyfills, runtime helpers). */
 const IMPLICIT_RUNTIME = /^(?:@types\/.*|react-dom|tslib|@babel\/runtime.*|core-js|regenerator-runtime|pg|pg-hstore|mysql2?|sqlite3|better-sqlite3|tedious|oracledb|mariadb|@prisma\/client|prisma|sass|node-sass|less|stylus|postcss|autoprefixer|tailwindcss|@tailwindcss\/.*|@fontsource\/.*|bufferutil|utf-8-validate|encoding|sharp|source-map-support|typescript)$/;
 
-const IMPORT_RE = /^[ \t]*(import|export)[ \t]+(type[ \t]+)?(?:[\w*{}\s,$]+?[ \t\n]+from[ \t]*)?['"]([^'"\n]+)['"]/gm;
+/** Native modules that Expo and React Native link into the app because they are installed, imported or not. */
+const AUTOLINKED = /^(?:expo-.*|@expo\/.*|react-native-.*|@react-native.*|react-native)$/;
+
+const IMPORT_RE = /^[ \t]*(import|export)[ \t]+(type[ \t]+)?(?:[\w*{}\s,$]{1,3000}?[ \t\n]from[ \t]*)?['"]([^'"\n]+)['"]/gm;
 const CALL_RE = /\b(?:require|import|require\.resolve|(?:jest|vi)\.(?:mock|requireActual|importActual))\s*\(\s*['"]([^'"\n]+)['"]\s*\)/g;
 const PACKAGE_NAME_RE = /^(@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*$/i;
 const EXTRA_FILE_GLOBS = ['**/*.{vue,svelte,astro,mdx}', '**/*.{css,scss,sass,less}'];
@@ -47,7 +51,7 @@ interface Manifest {
   scriptsText: string;
 }
 
-interface ImportUse { name: string; typeOnly: boolean }
+interface ImportUse { name: string; typeOnly: boolean; spec: string }
 
 /** Bare package names a file imports, and whether each import is type-only. */
 export function extractPackageImports(content: string): ImportUse[] {
@@ -55,7 +59,7 @@ export function extractPackageImports(content: string): ImportUse[] {
   const out: ImportUse[] = [];
   const push = (spec: string, typeOnly: boolean): void => {
     const name = packageName(spec);
-    if (name) out.push({ name, typeOnly });
+    if (name) out.push({ name, typeOnly, spec });
   };
   for (const m of code.matchAll(IMPORT_RE)) push(m[3], Boolean(m[2]));
   for (const m of code.matchAll(CALL_RE)) {
@@ -136,7 +140,7 @@ export async function analyzeDependencies(
   profile: RepositoryProfile,
   read: (rel: string) => string | null = (rel) => readFileSafe(path.join(repoPath, rel), 512_000),
 ): Promise<DependencyAnalysis> {
-  const manifestFiles = (await fg('**/package.json', { cwd: repoPath, ignore: IGNORE, deep: 6, suppressErrors: true }))
+  const manifestFiles = (await repoGlob('**/package.json', { cwd: repoPath, ignore: IGNORE, deep: 6, suppressErrors: true }))
     .filter((f) => !/(^|\/)(fixtures?|__fixtures__|examples?|test|tests|__tests__)\//.test(f))
     .sort((a, b) => b.length - a.length);
   const manifests = manifestFiles.map((f) => readManifest(repoPath, f)).filter((m): m is Manifest => m !== null);
@@ -148,7 +152,7 @@ export async function analyzeDependencies(
   const nearest = (file: string): Manifest | undefined => manifests.find((m) => inDir(file, m.dir));
   const ancestors = (m: Manifest): Manifest[] => manifests.filter((a) => a !== m && inDir(m.dir, a.dir));
 
-  const extraFiles = await fg(EXTRA_FILE_GLOBS, { cwd: repoPath, ignore: IGNORE, deep: 8, suppressErrors: true });
+  const extraFiles = await repoGlob(EXTRA_FILE_GLOBS, { cwd: repoPath, ignore: IGNORE, deep: 8, suppressErrors: true });
   const files = [...new Set([
     ...profile.sourceFiles, ...profile.testFiles, ...(profile.helperFiles ?? []), ...(profile.fixtureFiles ?? []),
     ...(profile.benchmarkFiles ?? []), ...extraFiles,
@@ -159,6 +163,10 @@ export async function analyzeDependencies(
   const used = new Map<Manifest, Set<string>>();
   const corpus = new Map<Manifest, string[]>();
   const localCache = new Map<string, boolean>();
+  const aliases = await loadPathAliases(repoPath);
+  /** `@web/lib` mapped by a tsconfig to a folder in this repository is not a package. */
+  const isAliased = (file: string, spec: string): boolean => (aliases.match(file, spec) ?? [])
+    .some((t) => ['', '.ts', '.tsx', '.js', '.jsx', '.d.ts', '.vue', '.json'].some((ext) => fs.existsSync(path.join(repoPath, t + ext))));
 
   const record = (map: Map<string, DependencyProblem>, name: string, m: Manifest, file: string, inProduction: boolean): void => {
     const key = `${m.file}|${name}`;
@@ -179,7 +187,8 @@ export async function analyzeDependencies(
     if (uses.length === 0) continue;
     const ups = ancestors(m);
     const isProduction = getSourceType(file) === 'production' && !/\.(?:stories|story)\.[jt]sx?$/.test(file);
-    for (const { name, typeOnly } of uses) {
+    for (const { name, typeOnly, spec } of uses) {
+      if (isAliased(file, spec)) continue;
       if (!used.has(m)) used.set(m, new Set());
       used.get(m)!.add(name);
       for (const a of ups) { if (!used.has(a)) used.set(a, new Set()); used.get(a)!.add(name); }
@@ -199,7 +208,9 @@ export async function analyzeDependencies(
     const text = [...(corpus.get(m) ?? []), m.configText].join('\n');
     if (!corpus.has(m)) continue; // no code of its own: a tooling-only or meta package
     const declared = [...m.runtime, ...m.dev];
+    const isNativeApp = m.runtime.has('expo') || m.runtime.has('react-native');
     for (const name of m.runtime) {
+      if (isNativeApp && AUTOLINKED.test(name)) continue;
       if (usedHere.has(name) || IMPLICIT_RUNTIME.test(name) || usedInScripts(m.scriptsText, name) || quotedIn(text, name)) continue;
       // A peer of a declared plugin: `@langchain/langgraph` for `@langchain/langgraph-checkpoint-mongodb`
       if (declared.some((d) => d !== name && d.startsWith(`${name}-`))) continue;

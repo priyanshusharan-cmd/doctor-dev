@@ -26,3 +26,37 @@ export function lineNumberAt(text: string, index: number): number {
   for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line++;
   return line;
 }
+
+/** Split the arguments of a call whose `(` is at `open`, ignoring commas inside strings and brackets. */
+export function splitCallArgs(text: string, open: number, maxLength = 4_000): { args: string[]; end: number } | null {
+  const args: string[] = [];
+  const limit = Math.min(text.length, open + maxLength);
+  let depth = 0;
+  let start = open + 1;
+  for (let i = open; i < limit; i++) {
+    const ch = text[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      i++;
+      while (i < limit && text[i] !== ch) i += text[i] === '\\' ? 2 : 1;
+    } else if (ch === '(' || ch === '[' || ch === '{') {
+      depth++;
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      depth--;
+      if (depth === 0) {
+        const last = text.slice(start, i).trim();
+        if (last) args.push(last);
+        return { args, end: i };
+      }
+    } else if (ch === ',' && depth === 1) {
+      args.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return null;
+}
+
+/** The value of a plain string literal, or null for anything else. */
+export function stringLiteral(source: string): string | null {
+  const m = source.trim().match(/^[fr]?(['"`])((?:(?!\1).)*)\1$/);
+  return m && !m[2].includes('${') ? m[2] : null;
+}

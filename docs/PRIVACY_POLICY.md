@@ -1,6 +1,6 @@
 # Doctor Dev privacy policy
 
-_Last updated: 23 December 2026_
+_Last updated: 24 December 2026_
 
 This policy covers Doctor Dev, a scanner that checks the health of code repositories, on the web, in the terminal and in GitHub Actions. It says what is collected, why, where it goes and how to delete it.
 
@@ -43,6 +43,7 @@ Doctor Dev is made by Priyanshu Sharan. It is a free, open-source project, not a
 | Address or path of the repository | To scan it | The server’s memory, until it restarts |
 | A temporary copy of a public repository | To read its files | The server’s disk, deleted after the scan |
 | Results of the scan | To show you the report | The server’s memory, until it restarts |
+| The same two things when you run Doctor Dev on your own computer | To show your history and trend | Your computer’s `.doctor-dev/` folder: the last 50 scans, until you delete them |
 | Names of authors in Git history | To calculate the bus factor | Hashed while reading, then dropped |
 
 Nothing else is collected on purpose. Data is never sold, and never used for advertising.
@@ -68,7 +69,7 @@ If Doctor Dev finds a password or key, it reports the file and the name, never t
 ## 6. How to delete your data
 
 - Results disappear when the server restarts.
-- On your own computer, stop the program and delete the files you exported.
+- On your own computer, stop the program, then delete the `.doctor-dev/` folder and the files you exported.
 
 ## 7. Your rights
 

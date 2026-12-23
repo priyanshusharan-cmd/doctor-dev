@@ -1,10 +1,14 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import fg from 'fast-glob';
+import { repoGlob } from '../utils/repoFiles';
 import { readFileSafe, fileExists, isSecretName } from '../utils/security';
 import { categorizeEnvVar, stripComments } from './configAnalyzer';
 import { getSourceType } from './codeAnalyzer';
 import { analyzeCi } from './ciAnalyzer';
+import { analyzeDockerBuild } from './dockerBuild';
+import { analyzeDocumentedCommands } from './documentedCommands';
+import { analyzeEnvTemplates } from './envTemplates';
+import { analyzeRuntimeVersions } from './runtimeVersions';
 import { analyzeSecurity } from './securityScanner';
 import { issue } from './issue';
 import type {
@@ -39,7 +43,7 @@ export function detectService(repoPath: string, profile: RepositoryProfile, rout
 
 /** Lower-cased text of the repository's documentation (README, docs/, CONTRIBUTING, …). */
 async function readDocs(repoPath: string): Promise<string> {
-  const files = await fg(['*.{md,mdx,rst,txt}', 'docs/**/*.{md,mdx,rst}', 'doc/**/*.{md,mdx,rst}', '**/README*'], {
+  const files = await repoGlob(['*.{md,mdx,rst,txt}', 'docs/**/*.{md,mdx,rst}', 'doc/**/*.{md,mdx,rst}', '**/README*'], {
     cwd: repoPath, caseSensitiveMatch: false, ignore: ['**/node_modules/**', '**/.git/**', '**/CHANGELOG*', '**/HISTORY*'],
     deep: 4, suppressErrors: true,
   });
@@ -104,7 +108,7 @@ export async function analyzeEnvVars(
   const defaults = new Set<string>();
 
   // Templates may live next to each package in a monorepo (e.g. backend/.env.example).
-  const envFiles = await fg(ENV_TEMPLATE_GLOBS, { cwd: repoPath, dot: true, ignore: ENV_GLOB_IGNORE, deep: 4, suppressErrors: true });
+  const envFiles = await repoGlob(ENV_TEMPLATE_GLOBS, { cwd: repoPath, dot: true, ignore: ENV_GLOB_IGNORE, deep: 4, suppressErrors: true });
   for (const relPath of envFiles) {
     const content = readFileSafe(path.join(repoPath, relPath));
     if (!content) continue;
@@ -136,7 +140,7 @@ export async function analyzeEnvVars(
   }
 
   // Deploy configuration that sets the variable also documents it.
-  const deployFiles = await fg(DEPLOY_CONFIG_GLOBS, { cwd: repoPath, dot: true, ignore: ENV_GLOB_IGNORE, deep: 5, suppressErrors: true });
+  const deployFiles = await repoGlob(DEPLOY_CONFIG_GLOBS, { cwd: repoPath, dot: true, ignore: ENV_GLOB_IGNORE, deep: 5, suppressErrors: true });
   const deployText = deployFiles.slice(0, 60).map((f) => readFileSafe(path.join(repoPath, f), 300_000) ?? '').join('\n');
 
   const envVars: EnvVarInfo[] = [];
@@ -335,15 +339,15 @@ export function analyzeDocumentation(
   // Ports only matter for services, and only as local URLs (not example ports of other systems).
   const appPorts = new Set((context.portMentions ?? []).map((m) => m.port));
   if (context.isService && appPorts.size > 0) {
-    const documented = new Set([...content.matchAll(/(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})/gi)].map((m) => parseInt(m[1], 10)));
+    const documented = new Set([...content.matchAll(/(?:(?:localhost|127\.0\.0\.1|0\.0\.0\.0):|\b(?:on|at|to)\s+port\s+[*_`]*)(\d{2,5})/gi)].map((m) => parseInt(m[1], 10)));
     const stale = [...documented].filter((p) => !appPorts.has(p));
     if (stale.length > 0 && ![...documented].some((p) => appPorts.has(p))) {
       issues.push(issue(
         'low', 0.7, 'documentation',
         'README points to a port the application does not use',
-        `\`${readmeFile}\` links to localhost:${stale.join(', localhost:')}, but the application listens on ${[...appPorts].join(', ')}.`,
+        `\`${readmeFile}\` sends readers to port ${stale.join(', ')}, but the application listens on ${[...appPorts].join(', ')}.`,
         `Update the README to use port ${[...appPorts][0]}.`,
-        { filePath: readmeFile, evidence: stale.map((p) => `localhost:${p} in README`) },
+        { filePath: readmeFile, evidence: stale.map((p) => `Port ${p} in ${readmeFile}`) },
       ));
     }
   }
@@ -426,8 +430,20 @@ export async function runConfigDoctor(
   const isService = detectService(repoPath, profile, routes, portResult.portMentions);
   const envResult = await analyzeEnvVars(repoPath, [...profile.sourceFiles.filter((f) => getSourceType(f) === 'production'), ...profile.configFiles], { isService, docsText });
 
+  const appPorts = new Set(portResult.portMentions.filter((m) => m.role === 'server_listen' || m.role === 'env_fallback').map((m) => m.port));
+  const [dockerIssues, commandIssues, versionIssues, templateIssues] = await Promise.all([
+    analyzeDockerBuild(repoPath, appPorts),
+    analyzeDocumentedCommands(repoPath, { isService }),
+    analyzeRuntimeVersions(repoPath),
+    analyzeEnvTemplates(repoPath, profile, envResult.envVars),
+  ]);
+
   const allIssues: ConfigIssue[] = [
     ...securityIssues,
+    ...dockerIssues,
+    ...commandIssues,
+    ...versionIssues,
+    ...templateIssues,
     ...envResult.issues,
     ...portResult.issues,
     ...ciResult.issues,

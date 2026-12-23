@@ -26,6 +26,9 @@ Deploy branch `main` of `priyanshusharan-cmd/doctor-dev` as a **Web Service**, w
 `render.yaml` provides these settings for a new Blueprint. Adding that file alone
 does not change existing manually configured services. Let Render provide `PORT`.
 Remove `VITE_API_URL` on the combined service so API requests use the site's own origin.
+Finished analyses stay in memory and are gone after a restart, as the
+[privacy policy](PRIVACY_POLICY.md) promises. Setting `DOCTOR_DEV_DATA_DIR` to a folder on an
+attached disk would keep them: change the policy first.
 `FRONTEND_URL` is only relevant if intentionally allowing cross-origin clients.
 
 ## Migrate the existing deployment
@@ -35,7 +38,7 @@ Remove `VITE_API_URL` on the combined service so API requests use the site's own
    latest commit. Keep the old static frontend's existing `VITE_API_URL` until
    cutover so it can continue calling the backend.
 2. Verify that its root URL now serves the dashboard, `/api/health` returns JSON
-   with version `1.0.0`, and Try Demo completes.
+   with the current version, and Try Demo completes.
 3. The target public URL is `https://doctor-dev.onrender.com`. The current
    `doctor-dev` Static Site cannot be changed into a Node Web Service in place.
    Render also assigns the `onrender.com` hostname separately from the display

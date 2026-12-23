@@ -15,6 +15,9 @@ inputs:
   fail-on:
     description: Fail the step on any finding at or above this severity (critical, high, medium, low). Empty to disable.
     default: ""
+  changed-only:
+    description: On pull requests, review only the files the pull request changes. fail-on then counts only findings in those files. Needs actions/checkout with fetch-depth 0. true or false.
+    default: "false"
   vulnerabilities:
     description: Match lockfile versions against osv.dev (sends package names and versions to the OSV API). true or false.
     default: "false"
@@ -53,6 +56,7 @@ runs:
         DD_SARIF: ${{ inputs.sarif }}
         DD_VULNS: ${{ inputs.vulnerabilities }}
         DD_BADGE: ${{ inputs.badge }}
+        DD_CHANGED_ONLY: ${{ inputs.changed-only }}
       run: |
         args=("$DD_PATH" --max-items 10)
         if [ -n "$DD_FAIL_UNDER" ]; then args+=(--fail-under "$DD_FAIL_UNDER"); fi
@@ -60,4 +64,6 @@ runs:
         if [ -n "$DD_SARIF" ]; then args+=(--sarif "$DD_SARIF"); fi
         if [ "$DD_VULNS" = "true" ]; then args+=(--vulns); fi
         if [ -n "$DD_BADGE" ]; then args+=(--badge "$DD_BADGE"); fi
+        # GITHUB_BASE_REF is only set for pull requests; other events scan everything
+        if [ "$DD_CHANGED_ONLY" = "true" ] && [ -n "$GITHUB_BASE_REF" ]; then args+=(--since "origin/$GITHUB_BASE_REF"); fi
         node "$GITHUB_ACTION_PATH/backend/dist/cli/index.js" "${args[@]}"

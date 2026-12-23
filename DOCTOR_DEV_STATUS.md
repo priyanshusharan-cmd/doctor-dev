@@ -1,7 +1,7 @@
 # Doctor Dev — Project Status
 
 ## Current Phase
-**Phase 7 — Release risk, supply chain, and CI integration (1.1.0)** ✅
+**Phase 8 — Accuracy, more languages, pull requests, and coding agents (1.2.0)** ✅
 
 ---
 
@@ -26,7 +26,7 @@
 - Security: path sanitization, path traversal rejection, secret redaction
 
 ### ✅ Phase 3/4/5 — TestPilot + ConfigDoctor + Unified Pipeline
-### ✅ Phase 6 — Test Evidence Model & Language Adapters (Current)
+### ✅ Phase 6 — Test Evidence Model & Language Adapters
 - Replaced naive filename matching with Layered Evidence Model (Actual Coverage, Evidence Based, Unavailable)
 - Refactored `CodeSymbol` and `RouteInfo` to track `SourceType` (production, tests, examples, fixtures)
 - Updated gap detection to ignore non-production code and properly downgrade confidence when testing evidence is insufficient
@@ -49,6 +49,21 @@ and CI-native scanners (SARIF, quality gates, badges).
 - UI: Dependencies and GitHub Actions panels, issue category filter, change hotspots (Overview + TestPilot),
   "Run it on every pull request" card with SARIF, badge, and workflow snippet
 - CI for this repository (pinned actions, least-privilege token, self-scan) and Dependabot
+
+### ✅ Phase 8 — Accuracy, languages, pull requests, agents (1.2.0)
+Started from scanning real repositories and tracing every wrong result to its cause.
+- **Accuracy:** `utils/repoFiles.ts` leaves out git-ignored files; generated files are skipped; aliases come from the closest
+  tsconfig (`pathAliases.ts`); pytest's implicit `conftest.py` is linked; a repository without code no longer gets testing points
+- **Routes:** `routeExtractor.ts` (chains, NestJS, Next.js), `routeMounts.ts` (full paths), `routeTests.ts` (match by HTTP method)
+- **Languages:** Go, Java/Kotlin, and Rust adapters with symbols, complexity, routes, and test links
+- **Contradictions:** `runtimeVersions.ts`, `documentedCommands.ts`, `dockerBuild.ts`, `envTemplates.ts`, `workflowExposure.ts`
+- **Fix plan:** `services/fixPlan.ts` scores the repository again without each finding and picks the largest gains
+- **Pull requests:** `--since <ref>` and the action's `changed-only`; gates and annotations cover only changed files
+- **History:** `models/analysisArchive.ts` keeps the last 50 analyses in `.doctor-dev/` on your own computer; a deployment
+  saves nothing (`dataDirectory.ts`), as the privacy policy promises; score trend in the dashboard
+- **MCP server:** `doctor-dev mcp`, no extra dependency, protocol 2026-07-28 and the older `initialize` handshake
+- GitHub clones fetch 300 commits without old file contents, so change hotspots work for them too
+- `npm run lint` checks for unused code (it used to print "lint ok"); the server listens on localhost outside production
 
 **TestPilot Updates**
 - Test file detection (Jest, Vitest, Mocha)
@@ -119,18 +134,22 @@ Or use the **Try Demo Repository** button in the UI (set `DEMO_REPO_PATH` env).
 ---
 
 ## Known Issues
-- Demo button in UI uses relative path `./demo-repository` which resolves from backend working dir
-  → When running from `backend/`, use absolute path or set `DEMO_REPO_PATH`
 - Test execution (`runTests: true`) requires the target repo to have its own `node_modules`
+- The public-repository scores in the README were measured with 1.1 and need another run
+- History cloning is tested against a local git remote, not yet against github.com
+- Rust support is tested on small fixtures only; Go, Java, and Python were also checked on real projects
+- Django `urls.py` routes, and Ruby, PHP, and C# tests, are not traced
 
 ## Scan from the terminal
 
 ```bash
 npm run scan -- demo-repository
+npm run scan -- . --since main --fail-on high
 npm run scan -- . --fail-under 60 --sarif doctor-dev.sarif
 ```
 
 ## Next Phase
+- Measure the public calibration set again with 1.2
 - Python dependency checks (imports vs requirements / pyproject)
-- `.doctordevignore` to exclude folders such as `demo-repository/` from a self-scan
-- Persist analyses so badge and SARIF links survive a server restart
+- Django routes; Ruby and PHP adapters
+- Publish to npm, so `npx` works without cloning

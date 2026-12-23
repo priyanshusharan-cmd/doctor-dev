@@ -1,7 +1,7 @@
 import path from 'path';
 import fs from 'fs';
 import { LanguageAdapter, ParseResult } from './index';
-import { readFileSafe, relativePath } from '../../utils/security';
+import { readFileSafe } from '../../utils/security';
 import { getSourceType } from '../codeAnalyzer';
 import { scoreImportance } from '../importance';
 import type { TestProfile, TestSuite, CodeSymbol, RouteInfo, SymbolImportance, SourceType } from '../../types';
@@ -14,7 +14,7 @@ function importanceOf(name: string, filePath: string, isExported: boolean, sourc
 export const PythonAdapter: LanguageAdapter = {
   language: 'python',
 
-  canAnalyze(repoPath: string, sourceFiles: string[]): boolean {
+  canAnalyze(_repoPath: string, sourceFiles: string[]): boolean {
     return sourceFiles.some((f) => f.endsWith('.py'));
   },
 
@@ -110,23 +110,17 @@ export const PythonAdapter: LanguageAdapter = {
         // 3. Flask / FastAPI / Django Route decorators:
         // @app.route('/api/users', methods=['GET', 'POST'])
         // @router.get('/api/users')
-        const routeMatch = trimmed.match(/^@(?:app|router|api)\.(get|post|put|delete|patch|route)\s*\(\s*['"]([^'"]+)['"]/i);
+        // Formatters put the path of a long decorator on the next line
+        const decorator = /^@\w+\.\w+\s*\($/.test(trimmed) ? `${trimmed}${(lines[idx + 1] ?? '').trim()}` : trimmed;
+        const routeMatch = decorator.match(/^@(\w+)\.(get|post|put|delete|patch|route)\s*\(\s*['"](\/[^'"]*|)['"]/i);
         if (routeMatch) {
-          const methodOrRoute = routeMatch[1].toUpperCase();
-          const routePath = routeMatch[2];
-          let method = methodOrRoute === 'ROUTE' ? 'GET' : methodOrRoute;
-
-          const methodOverride = trimmed.match(/methods\s*=\s*\[\s*['"]([A-Za-z]+)['"]/i);
-          if (methodOverride) method = methodOverride[1].toUpperCase();
+          const methodOrRoute = routeMatch[2].toUpperCase();
+          const routePath = routeMatch[3] || '/';
+          const listed = decorator.match(/methods\s*=\s*[[({]([^\])}]*)[\])}]/i)?.[1].match(/[A-Za-z]+/g);
+          const methods = listed?.map((m) => m.toUpperCase()) ?? [methodOrRoute === 'ROUTE' ? 'GET' : methodOrRoute];
 
           underRouteDecorator = true;
-          routes.push({
-            method,
-            path: routePath,
-            filePath: rel,
-            sourceType,
-            line: lineNum,
-          });
+          for (const method of methods) routes.push({ method, path: routePath, filePath: rel, sourceType, line: lineNum, router: routeMatch[1] });
         }
       });
     }

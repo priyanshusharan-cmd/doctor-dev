@@ -6,7 +6,7 @@ import type { TestProfile } from '../../types';
 export const JavaScriptAdapter: LanguageAdapter = {
   language: 'javascript/typescript',
   
-  canAnalyze(repoPath: string, sourceFiles: string[]): boolean {
+  canAnalyze(_repoPath: string, sourceFiles: string[]): boolean {
     return sourceFiles.some((f) => /\.(js|jsx|ts|tsx)$/.test(f));
   },
   

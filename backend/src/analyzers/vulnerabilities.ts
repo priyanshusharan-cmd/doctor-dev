@@ -1,5 +1,5 @@
 import path from 'node:path';
-import fg from 'fast-glob';
+import { repoGlob } from '../utils/repoFiles';
 import { parse as parseYaml } from 'yaml';
 import { parseJsonSafe, readFileSafe } from '../utils/security';
 import { issue } from './issue';
@@ -108,7 +108,7 @@ export function parseGoSum(text: string): LockedPackage[] {
 
 /** Every exactly-versioned package the repository's lockfiles pin, deduplicated. */
 export async function collectLockedPackages(repoPath: string): Promise<{ packages: LockedPackage[]; lockfiles: string[] }> {
-  const lockfiles = (await fg(['**/package-lock.json', '**/npm-shrinkwrap.json', '**/yarn.lock', '**/pnpm-lock.yaml', '**/requirements*.txt', '**/Cargo.lock', '**/go.sum'],
+  const lockfiles = (await repoGlob(['**/package-lock.json', '**/npm-shrinkwrap.json', '**/yarn.lock', '**/pnpm-lock.yaml', '**/requirements*.txt', '**/Cargo.lock', '**/go.sum'],
     { cwd: repoPath, ignore: IGNORE, deep: 5, suppressErrors: true })).sort();
   const seen = new Map<string, LockedPackage>();
   for (const rel of lockfiles) {

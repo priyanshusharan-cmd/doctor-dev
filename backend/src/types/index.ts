@@ -23,6 +23,15 @@ export interface Analysis {
   result?: AnalysisResult;
 }
 
+/** What history lists and trends need, without loading a full result. */
+export interface AnalysisSummary {
+  id: string;
+  repositoryPath: string;
+  createdAt: string;
+  completedAt?: string;
+  scores: Pick<HealthScore, 'overall' | 'testing' | 'configuration' | 'security' | 'grade' | 'notScored'> & { issues: number; gaps: number };
+}
+
 // ─── Repository Profile ───────────────────────────────────────────────────────
 
 export type Language = 'typescript' | 'javascript' | 'mixed' | 'python' | 'java' | 'go' | 'rust' | 'ruby' | 'php' | 'c++' | 'unknown';
@@ -111,11 +120,20 @@ export interface CodeSymbol {
 
 export interface RouteInfo {
   method: string;
+  /** Path the application serves, including the prefixes of every router it is mounted under */
   path: string;
+  /** Path as written in the router file, when a mount prefix was added to it */
+  localPath?: string;
+  /** Further full paths, for a router mounted more than once */
+  otherPaths?: string[];
+  /** Router variable the route was registered on */
+  router?: string;
   filePath: string;
   sourceType: SourceType;
   handlerName?: string;
   line: number;
+  /** Whether a test sends this method to this path (production routes only) */
+  tested?: boolean;
 }
 
 // ─── Test Profile ─────────────────────────────────────────────────────────────
@@ -494,6 +512,27 @@ export interface FindingRef {
   title: string;
   severity: IssueSeverity;
   filePath?: string;
+  line?: number;
+}
+
+/** One file a branch changed, with the functions its changed lines fall into. */
+export interface ChangedFile {
+  filePath: string;
+  /** Test evidence; undefined for files that are not production code */
+  coverageStatus?: CoverageStatus;
+  symbols: string[];
+}
+
+/** What a branch or working tree changed since a git revision, and what is wrong in those files. */
+export interface ChangeReview {
+  base: string;
+  filesChanged: number;
+  productionFiles: number;
+  /** Changed production files no test loads */
+  untested: ChangedFile[];
+  files: ChangedFile[];
+  /** Findings located in the changed files */
+  findings: FindingRef[];
 }
 
 /** What changed since an earlier scan of the same repository. */
@@ -532,6 +571,30 @@ export interface HealthScore {
   grade: 'A' | 'B' | 'C' | 'D' | 'F';
   /** Why each dimension has its value, largest deductions first */
   factors: ScoreFactor[];
+  /** Dimensions with nothing to measure; they are left out of `overall` instead of counting as perfect */
+  notScored?: ScoreDimension[];
+}
+
+/** One fix and what it is worth, given the fixes before it. */
+export interface FixStep {
+  title: string;
+  action: string;
+  dimension: ScoreDimension;
+  filePath?: string;
+  line?: number;
+  /** The finding comes with a command or snippet to copy */
+  quickFix: boolean;
+  /** Points added to the overall score */
+  gain: number;
+  scoreAfter: number;
+  gradeAfter: HealthScore['grade'];
+}
+
+/** The few fixes that raise the score most, in order. */
+export interface FixPlan {
+  steps: FixStep[];
+  /** How many of the steps reach a better grade, when they do */
+  stepsToNextGrade?: number;
 }
 
 /** How much of the production code has test evidence. */
@@ -577,6 +640,7 @@ export interface AnalysisResult {
   configHealth: ConfigHealth;
   priorityFindings: PriorityFinding[];
   healthScore: HealthScore;
+  fixPlan?: FixPlan;
   testRunResult?: TestRunResult;
   testEvidence?: TestEvidenceSummary;
   dependencyReport?: DependencyReport;
@@ -590,6 +654,8 @@ export interface AnalysisResult {
   vulnerabilityReport?: VulnerabilityReport;
   config?: AppliedConfig;
   comparison?: ScanComparison;
+  /** Present when the scan was asked to review changes since a git revision */
+  changes?: ChangeReview;
   /** Non-fatal problems hit during analysis (a stage that failed and was skipped) */
   warnings?: string[];
   scannedAt: string;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { X, Clock, AlertTriangle, CheckCircle2, Loader2, ArrowRight } from 'lucide-react';
 import { api, type AnalysisPollResponse } from '../api/client';
 import { formatDistanceToNow } from 'date-fns';
+import { gradeFill, shortPath } from '../lib/utils';
 
 interface Props {
   isOpen: boolean;
@@ -65,13 +66,17 @@ export default function HistoryDrawer({ isOpen, onClose, onSelect }: Props) {
                 className="w-full text-left p-3.5 bg-card border-3 border-ink shadow-nb-sm hover:shadow-nb hover:-translate-x-px hover:-translate-y-px transition-[transform,box-shadow] duration-100 group"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-mono font-bold text-ink truncate" title={item.repositoryPath}>{item.repositoryPath}</span>
-                  {item.status === 'complete' ? <CheckCircle2 className="w-5 h-5 shrink-0 text-ink fill-ok" strokeWidth={2.5} />
+                  <span className="text-sm font-mono font-bold text-ink truncate" title={item.repositoryPath}>{shortPath(item.repositoryPath, 2)}</span>
+                  {item.scores ? (
+                    <span className={`shrink-0 px-1.5 border-2 border-ink font-black text-sm tabular ${gradeFill(item.scores.grade)}`} aria-label={`Grade ${item.scores.grade}, ${item.scores.overall} out of 100`}>
+                      {item.scores.grade} <span className="font-mono text-xs">{item.scores.overall}</span>
+                    </span>
+                  ) : item.status === 'complete' ? <CheckCircle2 className="w-5 h-5 shrink-0 text-ink fill-ok" strokeWidth={2.5} />
                     : item.status === 'error' ? <AlertTriangle className="w-5 h-5 shrink-0 text-ink fill-crit" strokeWidth={2.5} />
                     : <Loader2 className="w-5 h-5 shrink-0 animate-spin text-ink" />}
                 </div>
                 <div className="flex items-center justify-between mt-2 text-xs">
-                  <span className="text-muted font-medium">{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}</span>
+                  <span className="text-muted font-medium">{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}{item.scores ? ` · ${item.scores.gaps} gaps, ${item.scores.issues} issues` : ''}</span>
                   <span className="font-extrabold text-ink flex items-center gap-1">Open <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={2.5} /></span>
                 </div>
               </button>

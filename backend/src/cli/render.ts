@@ -49,7 +49,7 @@ export function renderPretty(result: AnalysisResult, st: Style, opts: { maxItems
   push(`${st.bold('🩺 Doctor Dev')} ${st.dim(VERSION)}  ${st.bold(repo.name)}${repo.framework ? st.dim(` · ${repo.framework}`) : ''}${st.dim(` · ${repo.language} · ${repo.packageManager}`)}`);
   push();
   push(`  Health  ${grade}  ${st.dim(s.state.replace(/_/g, ' '))}`);
-  push(`  ${bar(st, s.testing)}  Testing        ${String(s.testing).padStart(3)}`);
+  push(s.notScored?.includes('testing') ? st.dim(`  ${'·'.repeat(24)}  Testing        n/a`) : `  ${bar(st, s.testing)}  Testing        ${String(s.testing).padStart(3)}`);
   push(`  ${bar(st, s.configuration)}  Configuration  ${String(s.configuration).padStart(3)}`);
   push(`  ${bar(st, s.security)}  Security       ${String(s.security).padStart(3)}`);
 
@@ -67,10 +67,27 @@ export function renderPretty(result: AnalysisResult, st: Style, opts: { maxItems
       + (e.routes > 0 ? ` · ${e.routes - e.untestedRoutes}/${e.routes} API routes called by tests` : '')));
   }
 
+  const ch = result.changes;
+  if (ch) {
+    push();
+    push(st.bold(`  Changes since ${ch.base}`) + st.dim(` (${ch.filesChanged} file(s), ${ch.productionFiles} of them production code)`));
+    if (ch.untested.length === 0 && ch.findings.length === 0) push(`  ${st.green('✓')} Nothing to fix in the files you changed`);
+    for (const f of ch.untested.slice(0, opts.maxItems)) push(`  ${st.red('no tests')}  ${f.filePath}${f.symbols.length > 0 ? st.dim(`  changed: ${clip(f.symbols.join(', '), 70)}`) : ''}`);
+    for (const f of ch.findings.slice(0, opts.maxItems)) push(`  ${sev(st, f.severity)} ${clip(f.title.replace(/`/g, ''), 80)}${f.filePath ? st.dim(`  ${f.filePath}${f.line ? `:${f.line}` : ''}`) : ''}`);
+    if (ch.findings.length > opts.maxItems) push(st.dim(`  … ${ch.findings.length - opts.maxItems} more`));
+  }
+
   if (result.priorityFindings.length > 0) {
     push();
     push(st.bold('  Fix first'));
     for (const f of result.priorityFindings.slice(0, 5)) push(`  ${sev(st, f.level)} ${f.title}`);
+  }
+
+  const plan = result.fixPlan;
+  if (plan) {
+    push();
+    push(st.bold('  Fastest way up') + st.dim(plan.stepsToNextGrade ? ` (${plan.stepsToNextGrade} fix${plan.stepsToNextGrade === 1 ? '' : 'es'} to grade ${plan.steps[plan.stepsToNextGrade - 1].gradeAfter})` : ''));
+    for (const step of plan.steps.slice(0, 5)) push(`  ${st.green(`+${step.gain.toFixed(1)}`.padStart(5))}  ${clip(step.title.replace(/`/g, ''), 84)} ${st.dim(`→ ${step.gradeAfter} ${step.scoreAfter}`)}`);
   }
 
   const issues = result.configHealth.issues.filter((i) => i.severity !== 'info');

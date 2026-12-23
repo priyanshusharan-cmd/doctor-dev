@@ -6,7 +6,7 @@ import type { AnalysisResult, FindingRef, IssueSeverity, ScanComparison } from '
 type Scan = Pick<AnalysisResult, 'healthScore' | 'configHealth' | 'testGaps' | 'scannedAt'>;
 
 /** A key that survives re-scans: counts in titles ("3 workflow(s)…") change without the finding changing. */
-function keyOf(kind: FindingRef['kind'], category: string, title: string, filePath?: string): string {
+export function findingKey(kind: FindingRef['kind'], category: string, title: string, filePath?: string): string {
   return [kind, category, title.replace(/`/g, '').replace(/\d+/g, '#').toLowerCase(), filePath ?? ''].join('|');
 }
 
@@ -14,10 +14,10 @@ function keyOf(kind: FindingRef['kind'], category: string, title: string, filePa
 export function findingRefs(scan: Pick<AnalysisResult, 'configHealth' | 'testGaps'>): FindingRef[] {
   return [
     ...scan.configHealth.issues.filter((i) => i.severity !== 'info').map((i): FindingRef => ({
-      key: keyOf('issue', i.category, i.title, i.filePath), kind: 'issue', title: i.title, severity: i.severity, filePath: i.filePath,
+      key: findingKey('issue', i.category, i.title, i.filePath), kind: 'issue', title: i.title, severity: i.severity, filePath: i.filePath, line: i.line,
     })),
     ...scan.testGaps.map((g): FindingRef => ({
-      key: keyOf('gap', g.category, g.title, g.filePath), kind: 'gap', title: g.title, severity: g.severity as IssueSeverity, filePath: g.filePath,
+      key: findingKey('gap', g.category, g.title, g.filePath), kind: 'gap', title: g.title, severity: g.severity as IssueSeverity, filePath: g.filePath, line: g.lineStart,
     })),
   ];
 }

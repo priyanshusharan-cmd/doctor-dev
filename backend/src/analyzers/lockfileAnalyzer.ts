@@ -1,5 +1,5 @@
 import path from 'node:path';
-import fg from 'fast-glob';
+import { repoGlob } from '../utils/repoFiles';
 import { parseJsonSafe, readFileSafe } from '../utils/security';
 import { issue } from './issue';
 import type { ConfigIssue } from '../types';
@@ -37,9 +37,9 @@ const within = (dir: string, ancestor: string): boolean => ancestor === '' || di
 export async function analyzeLockfiles(repoPath: string): Promise<{ lockfiles: string[]; issues: ConfigIssue[] }> {
   const issues: ConfigIssue[] = [];
   const [lockfiles, manifests, installFiles] = await Promise.all([
-    fg(Object.keys(LOCKFILES).map((n) => `**/${n}`), { cwd: repoPath, ignore: IGNORE, deep: 5, suppressErrors: true }),
-    fg('**/package.json', { cwd: repoPath, ignore: IGNORE, deep: 5, suppressErrors: true }),
-    fg(['**/Dockerfile*', '**/*.dockerfile', '.github/workflows/*.{yml,yaml}', '.gitlab-ci.yml', '.circleci/config.yml'],
+    repoGlob(Object.keys(LOCKFILES).map((n) => `**/${n}`), { cwd: repoPath, ignore: IGNORE, deep: 5, suppressErrors: true }),
+    repoGlob('**/package.json', { cwd: repoPath, ignore: IGNORE, deep: 5, suppressErrors: true }),
+    repoGlob(['**/Dockerfile*', '**/*.dockerfile', '.github/workflows/*.{yml,yaml}', '.gitlab-ci.yml', '.circleci/config.yml'],
       { cwd: repoPath, ignore: IGNORE, deep: 5, dot: true, suppressErrors: true }),
   ]);
   lockfiles.sort();

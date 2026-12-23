@@ -11,6 +11,9 @@ build
 dist
 out
 
+# Doctor Dev: saved analyses
+.doctor-dev/
+
 # Misc
 .DS_Store
 *.pem

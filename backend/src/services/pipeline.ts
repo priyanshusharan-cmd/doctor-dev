@@ -1,8 +1,10 @@
 import path from 'node:path';
+import { withGitVisibility } from '../utils/repoFiles';
 import { readFileSafe } from '../utils/security';
 import { analyzeRepository } from '../analyzers/repositoryAnalyzer';
 import { analyzeCode, getSourceType } from '../analyzers/codeAnalyzer';
-import { buildImportGraph, createResolver, reachFromTests } from '../analyzers/importGraph';
+import { buildImportGraph, createResolver, linkConftests, reachFromTests } from '../analyzers/importGraph';
+import { resolveRouteMounts } from '../analyzers/routeMounts';
 import { analyzeTests } from '../analyzers/configAnalyzer';
 import { buildTestMappings, findTestingGaps, generateTestsForGaps } from '../analyzers/testPilot';
 import { runConfigDoctor } from '../analyzers/configDoctor';
@@ -11,11 +13,13 @@ import { analyzeLockfiles } from '../analyzers/lockfileAnalyzer';
 import { analyzeWorkflows } from '../analyzers/workflowSecurity';
 import { findHotspots, readGitHistory, riskyHotspots } from '../analyzers/gitHistory';
 import { analyzeKnowledge, findCoupling } from '../analyzers/teamHistory';
+import { readChangeSet, reviewChanges } from '../analyzers/changeSet';
 import { analyzeTestHygiene } from '../analyzers/testHygiene';
 import { scanVulnerabilities } from '../analyzers/vulnerabilities';
 import { createFilter, loadConfig, type LoadedConfig } from './config';
 import { runTests, detectTestScript } from '../runners/testRunner';
-import { buildPriorityFindings, calculateHealthScore, summarizeTestEvidence } from './prioritizationService';
+import { buildPriorityFindings, calculateHealthScore, ROUTE_GAP_PREFIX, summarizeTestEvidence } from './prioritizationService';
+import { planFixes } from './fixPlan';
 import { getAllAdaptersFor } from '../analyzers/languages';
 import type {
   AnalysisResult, AnalysisStatus, ChangeCoupling, ChangeHotspot, CodeSymbol, ConfigHealth, ConfigIssue, DependencyReport,
@@ -47,6 +51,8 @@ export interface PipelineOptions {
   isRemote?: boolean;
   /** Match lockfile versions against osv.dev (sends package names and versions) */
   checkVulnerabilities?: boolean;
+  /** Also review what changed since this git revision (a branch, tag, or commit) */
+  since?: string;
   onStatus?: (status: AnalysisStatus, label: string) => void;
   /** Non-fatal stage failures */
   onWarning?: (stage: string, message: string) => void;
@@ -63,7 +69,11 @@ const SEVERITY_ORDER: Record<IssueSeverity, number> = { critical: 0, high: 1, me
 const RAISE: Record<TestGap['severity'], TestGap['severity']> = { low: 'medium', medium: 'high', high: 'high', critical: 'critical' };
 
 /** Run every analysis stage on a local folder and return the full result. Never modifies the folder. */
-export async function runAnalysisPipeline(repoPath: string, opts: PipelineOptions): Promise<AnalysisResult> {
+export function runAnalysisPipeline(repoPath: string, opts: PipelineOptions): Promise<AnalysisResult> {
+  return withGitVisibility(repoPath, () => runStages(repoPath, opts));
+}
+
+async function runStages(repoPath: string, opts: PipelineOptions): Promise<AnalysisResult> {
   const warnings: string[] = [];
   const status = (s: AnalysisStatus, label = STATUS_LABELS[s]): void => opts.onStatus?.(s, label);
 
@@ -88,6 +98,9 @@ export async function runAnalysisPipeline(repoPath: string, opts: PipelineOption
   }
   const filter = createFilter(loaded);
 
+  // An unknown revision is the caller's mistake, so it fails the scan instead of being skipped
+  const changeSet = opts.since ? await readChangeSet(repoPath, opts.since) : undefined;
+
   // ── 1. Scan files (required: nothing else works without it) ──────────────
   status('scanning');
   const repositoryProfile = await analyzeRepository(repoPath);
@@ -103,17 +116,23 @@ export async function runAnalysisPipeline(repoPath: string, opts: PipelineOption
 
   // ── 2. Code structure (multi-language via adapters) ───────────────────────
   status('analyzing_code');
-  const { symbols, routes } = await stage('Code analysis', () => {
-    const adapters = getAllAdaptersFor(repoPath, repositoryProfile.sourceFiles);
+  const adapters = getAllAdaptersFor(repoPath, repositoryProfile.sourceFiles);
+  const parsed = await stage('Code analysis', () => {
     if (adapters.length === 0) return analyzeCode(repoPath, repositoryProfile.sourceFiles);
     const out = { symbols: [] as CodeSymbol[], routes: [] as RouteInfo[] };
     for (const adapter of adapters) {
-      const parsed = adapter.analyzeCode(repoPath, repositoryProfile.sourceFiles);
-      out.symbols.push(...parsed.symbols);
-      out.routes.push(...parsed.routes);
+      const found = adapter.analyzeCode(repoPath, repositoryProfile.sourceFiles);
+      out.symbols.push(...found.symbols);
+      out.routes.push(...found.routes);
     }
     return out;
   }, { symbols: [] as CodeSymbol[], routes: [] as RouteInfo[] });
+
+  const { symbols } = parsed;
+  const testSide = [...repositoryProfile.testFiles, ...(repositoryProfile.helperFiles ?? []), ...(repositoryProfile.fixtureFiles ?? [])];
+  const graphFiles = [...new Set([...testSide, ...repositoryProfile.sourceFiles])].slice(0, MAX_GRAPH_FILES);
+  const resolver = await stage('Import resolution', () => createResolver(repoPath, new Set(graphFiles)), { resolve: () => null });
+  const routes = await stage('Route mounts', () => resolveRouteMounts(parsed.routes, repositoryProfile.sourceFiles, read, resolver), parsed.routes);
 
   // ── 3. Test evidence ──────────────────────────────────────────────────────
   status('analyzing_tests');
@@ -125,13 +144,18 @@ export async function runAnalysisPipeline(repoPath: string, opts: PipelineOption
 
   let importGraph = new Map<string, Set<string>>();
   const { testMappings, testGaps } = await stage('Test mapping', async () => {
-    const testSide = [...repositoryProfile.testFiles, ...(repositoryProfile.helperFiles ?? []), ...(repositoryProfile.fixtureFiles ?? [])];
-    const graphFiles = [...new Set([...testSide, ...repositoryProfile.sourceFiles])].slice(0, MAX_GRAPH_FILES);
-    const resolver = await createResolver(repoPath, new Set(graphFiles));
     const graph = buildImportGraph(graphFiles, read, resolver);
+    linkConftests(graph, repositoryProfile.testFiles);
+    const selfTested = new Set<string>();
+    for (const adapter of adapters) {
+      const links = adapter.linkFiles?.(repoPath, graphFiles, read);
+      for (const [from, targets] of links?.edges ?? []) graph.set(from, new Set([...(graph.get(from) ?? []), ...targets]));
+      links?.selfTested.forEach((f) => selfTested.add(f));
+    }
     importGraph = graph;
     const productionSet = new Set(productionFiles);
-    const reach = reachFromTests(graph, repositoryProfile.testFiles, (f) => productionSet.has(f));
+    const reach = reachFromTests(graph, [...repositoryProfile.testFiles, ...selfTested], (f) => productionSet.has(f));
+    for (const file of selfTested) reach.set(file, { depth: 1, tests: new Set([file]) });
     testProfile.coveredFiles = new Set(reach.keys());
 
     const testContents = new Map<string, string>();
@@ -170,7 +194,7 @@ export async function runAnalysisPipeline(repoPath: string, opts: PipelineOption
     : repositoryProfile.primaryEcosystem === 'python' ? 'pytest' : 'vitest';
   const generatedTests = opts.generateTests !== false
     ? await stage('Test generation', () => generateTestsForGaps(
-        testGaps.filter((g) => g.severity === 'critical' || g.severity === 'high').slice(0, 5), primaryFramework), [])
+        testGaps.filter((g) => g.severity === 'critical' || g.severity === 'high').slice(0, 5), primaryFramework, repositoryProfile.testFiles), [])
     : [];
 
   // ── 6. Configuration, dependencies, lockfiles, workflows ──────────────────
@@ -219,13 +243,20 @@ export async function runAnalysisPipeline(repoPath: string, opts: PipelineOption
   status('prioritizing');
   const scoreInput = { mappings: testMappings, symbols, routes, testGaps, configIssues: configHealth.issues, testProfile };
   const healthScore = calculateHealthScore(scoreInput);
+  const fixPlan = await stage('Fix plan', () => planFixes(scoreInput), undefined);
+  if (healthScore.notScored?.includes('testing')) {
+    warnings.push('No source files in a language Doctor Dev reads were found, so testing was not scored. The grade covers configuration and security only.');
+  }
   const priorityFindings = buildPriorityFindings(testGaps, configHealth.issues, [...risky.values()], { knowledge, coupling });
+
+  const untestedRoutes = new Set(testGaps.filter((g) => g.title.startsWith(ROUTE_GAP_PREFIX)).map((g) => `${g.filePath}|${g.title.slice(ROUTE_GAP_PREFIX.length)}`));
+  const changes = changeSet && reviewChanges(changeSet, { mappings: testMappings, symbols, issues: configHealth.issues, gaps: testGaps });
 
   return {
     analysisId: opts.analysisId,
     repositoryProfile,
     symbols,
-    routes,
+    routes: routes.map((r) => (r.sourceType === 'production' ? { ...r, tested: !untestedRoutes.has(`${r.filePath}|${r.method} ${r.path}`) } : r)),
     testProfile,
     testMappings,
     testGaps: testGaps.slice(0, MAX_REPORTED_GAPS),
@@ -233,6 +264,7 @@ export async function runAnalysisPipeline(repoPath: string, opts: PipelineOption
     configHealth,
     priorityFindings,
     healthScore,
+    fixPlan,
     testRunResult,
     testEvidence: summarizeTestEvidence(scoreInput),
     dependencyReport,
@@ -244,6 +276,7 @@ export async function runAnalysisPipeline(repoPath: string, opts: PipelineOption
     testHygiene: hygiene?.report,
     vulnerabilityReport,
     config: loaded ? filter.applied(suppressed) : undefined,
+    changes,
     warnings,
     scannedAt: new Date().toISOString(),
   };

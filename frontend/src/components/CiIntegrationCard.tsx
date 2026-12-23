@@ -20,7 +20,8 @@ jobs:
           fetch-depth: 0     # full history for change hotspots
       - uses: priyanshusharan-cmd/doctor-dev@main   # pin to a commit SHA once adopted
         with:
-          fail-under: 70
+          fail-on: high
+          changed-only: true       # on a pull request, judge only the files it touches
           vulnerabilities: true    # match lockfiles against osv.dev
           sarif: doctor-dev.sarif
       - uses: github/codeql-action/upload-sarif@v3
@@ -65,7 +66,7 @@ export default function CiIntegrationCard({ analysisId, score, fileStem }: { ana
         <GitPullRequest className="w-5 h-5" strokeWidth={2.5} />
         <div>
           <h3 className="text-lg font-black text-ink leading-tight">Run it on every pull request</h3>
-          <p className="text-xs font-bold text-ink/80">Fail builds below a score, annotate findings on the diff, track them in code scanning.</p>
+          <p className="text-xs font-bold text-ink/80">Judge a pull request by the files it changes, annotate the diff, and track findings in code scanning.</p>
         </div>
       </div>
 
