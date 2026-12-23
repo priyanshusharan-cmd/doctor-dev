@@ -1,7 +1,12 @@
 import type { AnalysisResult, ScoreSummary } from '../types';
+import { waitForServer } from './wake';
 
-// Combined deployments use /api; retain the override until the old static site is retired.
+// The API on the same origin, or a separate server when the dashboard is on static hosting (GitHub Pages).
 const BASE = import.meta.env.VITE_API_URL || '/api';
+/** The dashboard is hosted apart from its server, which can be asleep and cannot see the visitor's folders. */
+export const HOSTED = Boolean(import.meta.env.VITE_API_URL);
+
+let awake: Promise<void> | null = null;
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
@@ -30,6 +35,16 @@ export interface AnalysisPollResponse {
   /** Present in lists, for finished analyses */
   scores?: ScoreSummary;
   result?: AnalysisResult;
+}
+
+/** Start waking the server and resolve once it answers. A failed attempt can be repeated. */
+export function wakeServer(): Promise<void> {
+  if (!HOSTED) return Promise.resolve();
+  awake ??= waitForServer(() => api.health()).catch((err: unknown) => {
+    awake = null;
+    throw err;
+  });
+  return awake;
 }
 
 export const api = {
