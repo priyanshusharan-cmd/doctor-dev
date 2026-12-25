@@ -53,8 +53,8 @@ Every finding comes with evidence. No AI model writes the results. The same code
 | Known risks in GitHub Actions | Replace a security audit |
 | Declared, missing and vulnerable packages | Change anything in your repository |
 
-It goes deepest on **JavaScript and TypeScript**, then **Python**, **Go**, **Java**, **Kotlin** and **Rust**. For
-other languages it still reads the project's metadata, containers, workflows and documentation.
+It goes deepest on **JavaScript and TypeScript**, then **Python**, **PHP**, **Ruby**, **Go**, **Java**, **Kotlin** and
+**Rust**. For other languages it still reads the project's metadata, containers, workflows and documentation.
 
 ## 2. Ways to use it
 
@@ -127,12 +127,12 @@ Called *ConfigDoctor* in the app.
 
 | Area | Examples |
 |---|---|
-| Environment variables | Used in code but missing from `.env.example` |
+| Environment variables | Used in code but missing from `.env.example`. Ones the code can do without are grouped in a single low finding |
 | Docker and Compose | Builds that can't succeed, ports that disagree, running as root, no `.dockerignore` |
 | Versions | Node.js or Python versions that disagree, or no longer get security fixes |
 | CI | Tests that never run, a Node version that conflicts with `package.json` |
-| Documentation | Commands in the README that don't exist |
-| Dependencies | Packages used but not declared, development packages needed in production |
+| Documentation | Commands in the README that don't exist, and paths in `AGENTS.md` or `CONTRIBUTING.md` that moved |
+| Dependencies | JavaScript and Python packages used but not declared, or only installed because another package needs them; development packages needed in production |
 | **GitHub Actions** | Script injection, untrusted pull request code, actions that aren't pinned, wide permissions |
 | Secrets | Committed `.env` files and hardcoded keys. Values are never shown. |
 

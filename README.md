@@ -98,11 +98,11 @@ Point it at a local directory or a public GitHub repository and it produces:
 | | Output | |
 |:-:|---|---|
 | 1 | 🧬 **Technology profile** | language, framework, package manager, test runner, monorepo layout |
-| 2 | 🧪 **Test evidence** | which production files your tests actually load, in JavaScript, TypeScript, Python, Go, Java, Kotlin, and Rust |
-| 3 | ⚙️ **Config consistency** | env vars, Docker, Compose, CI, ports, runtime versions, and every command the README documents |
+| 2 | 🧪 **Test evidence** | which production files your tests actually load, in JavaScript, TypeScript, Python, PHP, Ruby, Go, Java, Kotlin, and Rust |
+| 3 | ⚙️ **Config consistency** | env vars, Docker, Compose, CI, ports, runtime versions, and every command the docs and agent instructions name |
 | 4 | 🚨 **Prioritized findings** | severity *and* confidence, with the evidence behind each |
 | 5 | 🔥 **Change hotspots** | the untested files that change most, from git history |
-| 6 | 📦 **Dependency health** | imports with no declared package, devDependencies used at runtime, missing lockfiles |
+| 6 | 📦 **Dependency health** | imports with no declared package, development packages used at runtime, missing lockfiles, for JavaScript and Python |
 | 7 | 🔗 **CI supply chain** | script injection, untrusted PR checkouts, unpinned actions, token permissions |
 | 8 | 🐛 **Known vulnerabilities** | exact lockfile versions matched against osv.dev (opt-in) |
 | 9 | 👥 **Team & history** | bus factor, files only one person knows, hidden change coupling |
@@ -198,13 +198,14 @@ Doctor Dev treats the **repository as a connected system**, not a bag of unrelat
 
 *Finds important behavior that lacks sufficient test evidence.*
 
-- Builds a **graph of what each test loads**: imports for JavaScript, TypeScript, and Python (`conftest.py` included), and the names a test uses for Go, Java, Kotlin, and Rust, whose tests share a package with the code
+- Builds a **graph of what each test loads**: imports for JavaScript, TypeScript, and Python (`conftest.py` included), and the names a test uses for PHP, Ruby, Go, Java, Kotlin, and Rust, whose tests do not import files by path
+- Follows a request in a test **through the route to its controller** (Laravel, Rails, Django), by URL or by route name
 - Credits end-to-end tests that visit pages by URL or run files by path
 - Extracts symbols with a real AST (`ts-morph`), and API routes at the **full path they are served at**, through every router they are mounted under
 - Ranks code by importance — auth, payments, database calls, route handlers
 - Finds untested files, API routes no test calls **with that HTTP method**, and auth/payment code whose tests never check a failure
 - Separates production code from tests, fixtures, examples, benchmarks, and type tests
-- Generates starter tests where your repository keeps them (Jest, Vitest, Mocha, `node:test`, pytest, Go, JUnit, Rust); unfinished cases are marked `todo`, never as passing
+- Generates starter tests where your repository keeps them (Jest, Vitest, Mocha, `node:test`, pytest, PHPUnit, Pest, RSpec, Minitest, Go, JUnit, Rust); unfinished cases are marked `todo`, never as passing
 
 </td>
 <td width="50%" valign="top">
@@ -214,10 +215,10 @@ Doctor Dev treats the **repository as a connected system**, not a bag of unrelat
 *Finds drift across code, config, containers, CI, runtime, and docs.*
 
 - Tells **services** from **libraries**, so a library is never asked for a `.env.example`
-- Compares env-var usage (`process.env`, `import.meta.env`, `os.environ`) with templates, deploy config, and the docs
+- Compares env-var usage in every supported language with templates, deploy config, and the docs, and knows a required variable from an optional one
 - Reads Dockerfiles next to `package.json`: builds that need a skipped devDependency, a missing `.dockerignore`, literal secrets, ports, root users
 - Compares **runtime versions** across `engines`, `.nvmrc`, Docker, CI, and the README, and flags releases past end of life
-- Checks that every `npm run` and `make` command in the docs, CI, and Docker **exists**
+- Checks that every `npm run` and `make` command in the docs, CI, and Docker **exists**, and every path that `AGENTS.md` and similar files name
 - Reviews CI across *all* workflows: install steps, tests (incl. `make ci`, matrix tasks, renamed scripts), Node versions
 - Finds **committed `.env` files** and **hardcoded keys** (AWS, GitHub, Stripe, Google, OpenAI…) — values never shown
 - Verifies README setup guidance
@@ -229,7 +230,20 @@ Doctor Dev treats the **repository as a connected system**, not a bag of unrelat
 
 Together they answer one practical question: **what is most likely to break, why does Doctor Dev believe that, and what should the developer do next?**
 
-### 🆕 New in 1.2 — results you can trust, where you already work
+### 🆕 New in 1.3 — as accurate on Python, PHP, and Ruby as on JavaScript
+
+Started by scanning 29 well-known projects and checking the findings against their source. saleor had 123 configuration findings. 120 were about environment variables: 78 of those have a default in the code, and the other 42 are optional.
+
+| Change | What it means |
+|---|---|
+| 🐘 **PHP and 💎 Ruby** | Symbols, complexity, and test evidence, with Laravel, Symfony, Slim, and Rails routes. guzzle went from D, with 0 of its 79 files linked to a test, to **A with 78**. |
+| 🐍 **Django** | Routes through every `include()`, class-based views, and DRF routers. A test that calls `reverse("shop:order")` counts for the route and its view. |
+| 📦 **Python dependencies** | Imports nobody declared, packages that are only there because another package needs them, development packages in production code, and unused ones. Reads `pyproject.toml` (PEP 621, Poetry, uv, PDM, Hatch), requirements files, `setup.py`, `setup.cfg`, and Pipfile. |
+| 🤖 **Agent instructions** | `AGENTS.md`, `CONTRIBUTING.md`, and editor rules are checked for commands and paths that no longer exist. A coding agent believes them on every task. |
+| 🎯 **Fewer false alarms** | Required, optional, and defaulted environment variables are told apart. A Laravel or Rails app with a `package.json` is no longer read as a Node project. A PEM header without a key is not a leaked key. |
+| 🧱 **Hostile files** | Every new parser was timed on 90 kinds of broken input, and none can stall a scan. A Java file of blank lines took version 1.2 48 seconds; it now takes less than one. |
+
+### 1.2 — results you can trust, where you already work
 
 | Change | What it means |
 |---|---|
@@ -327,13 +341,14 @@ backend/src/
 ├── controllers/     Validation, rate limits, HTTP orchestration
 ├── services/        Pipeline, config, comparison, GitHub ingestion, prioritization, SARIF/badge/Markdown export
 ├── analyzers/
-│   ├── languages/   JavaScript/TypeScript, Python, Go, Java/Kotlin, and Rust adapters
+│   ├── languages/   JavaScript/TypeScript, Python, PHP, Ruby, Go, Java/Kotlin, and Rust adapters
 │   ├── repositoryAnalyzer.ts
 │   ├── codeAnalyzer.ts
 │   ├── configAnalyzer.ts
 │   ├── testPilot.ts
 │   ├── configDoctor.ts
 │   ├── dependencyAnalyzer.ts   Undeclared, dev-only, and unused packages
+│   ├── pythonDependencies.ts   The same for Python, with pythonManifests.ts
 │   ├── lockfileAnalyzer.ts     Missing, conflicting, and required lockfiles
 │   ├── workflowSecurity.ts     GitHub Actions supply-chain checks
 │   ├── gitHistory.ts           Change hotspots from git log
@@ -342,12 +357,15 @@ backend/src/
 │   ├── testHygiene.ts          Committed .only and skipped tests
 │   ├── routeExtractor.ts       Endpoints a file defines
 │   ├── routeMounts.ts          Full paths, through router mounts
-│   ├── routeTests.ts           Which routes tests call, by method
+│   ├── djangoRoutes.ts         Django routes through urls.py, views, and DRF routers
+│   ├── routeTests.ts           Which routes tests call, by path or name, and by method
 │   ├── pathAliases.ts          tsconfig, jsconfig, and package.json aliases
 │   ├── changeSet.ts            Review of what a branch changed
 │   ├── runtimeVersions.ts      Node and Python version drift, end of life
 │   ├── documentedCommands.ts   Scripts and targets that do not exist
 │   ├── dockerBuild.ts          Dockerfile and Compose against package.json
+│   ├── instructionDocs.ts      Paths in AGENTS.md and similar files that do not exist
+│   ├── envVars.ts              Variables code reads and nothing documents
 │   ├── envTemplates.ts         Stale template variables, unprotected .env
 │   └── vulnerabilities.ts      Lockfile parsing and osv.dev lookups
 ├── cli/             Terminal report, quality gates, GitHub annotations
@@ -387,20 +405,28 @@ A repository with no source code is not given testing points for free: testing i
 <summary><strong>📊 Calibration on real repositories</strong></summary>
 <br>
 
-Measured with `npm run eval --prefix backend -- <repo paths>` on shallow clones of each project's default branch (December 2026, Doctor Dev **1.1**). These public projects have not been measured again with 1.2, which matches routes by HTTP method and full path, so services with many routes may now score lower. Well-tested projects score high, and projects with real gaps don't:
+Measured on shallow clones of each project's default branch (December 2026, Doctor Dev **1.3**), with the 1.2 result for comparison:
 
-| Repository | Grade | Score | Why |
+| Repository | 1.2 | 1.3 | Why |
 |---|:-:|:-:|---|
-| expressjs/express · koajs/koa · fastify/fastify | A | 95–96 | Every production file loaded by tests, clean configuration |
-| colinhacks/zod | B | 85 | 33 of 157 files (mostly tooling packages) never loaded by a test; a script imports `puppeteer` without declaring it |
-| hagopj13/node-express-boilerplate | B | 85 | Compose file misses required secrets |
-| sahat/hackathon-starter | C | 71 | Most API routes never called by a test; `zod` is required but not declared — it only resolves because langchain installs it |
-| gothinkster/node-express-realworld-example-app | D | 69 | Unit tests only: none of its API routes is called by a test |
-| bradtraversy/proshop_mern | F | 42 | No tests at all, yet three testing libraries ship as runtime dependencies |
+| expressjs/express · koajs/koa · fastify/fastify | A 93–95 | **A 95–97** | Every production file loaded by tests, clean configuration |
+| pallets/flask · psf/requests · encode/httpx · Textualize/rich · cookiecutter | A 91–97 | **A 92–97** | Well tested, almost nothing to report |
+| guzzle/guzzle · jwt/ruby-jwt · sinatra/sinatra | C–D 66–78 | **A 95–96** | PHP and Ruby tests are linked to the code they use |
+| gin-gonic/gin · openai/openai-python · zulip/zulip-terminal | A 90–95 | **A 90–95** | |
+| saleor/saleor | F 41 | **B 87** | 120 findings about variables that have a default or are optional |
+| rubygems/rubygems.org · koel/koel | D–F 53–62 | **B 84–85** | Rails and Laravel routes, controllers, and tests |
+| colinhacks/zod · hagopj13/node-express-boilerplate | B 85–86 | **B 85–86** | Untested tooling packages; Compose misses required secrets |
+| vitejs/vite | F 36 | **B 80** | Its playground was judged as production code |
+| monicahq/monica · mastodon/mastodon · django/djangoproject.com | F 33–47 | **C 73–79** | Real gaps in large applications |
+| sahat/hackathon-starter | C 72 | **C 77** | Most API routes never called by a test; `zod` is required but not declared |
+| gothinkster/node-express-realworld-example-app | D 69 | **C 70** | Unit tests only: none of its API routes is called by a test |
+| fastapi/full-stack-fastapi-template | D 61 | **D 60** | The frontend has few unit tests; `sqlalchemy` is imported but not declared |
+| bradtraversy/proshop_mern | F 42 | **F 42** | No tests at all, yet three testing libraries ship as runtime dependencies |
+| wagtail/bakerydemo | F 14 | **F 31** | A demo site with five test files and an API key in its settings |
 
-Measured with 1.0 in October 2026: sindresorhus/got, vercel/ms, psf/requests, flask, ky, and commander (A, 95–100), axios/axios (A, 93), and tiangolo/full-stack-fastapi-template (D, 64).
+A good result rises when a wrong finding goes away. A project that really is untested stays where it was.
 
-Doctor Dev 1.2 scores itself **A (97)** with `demo-repository/` ignored through `.doctordev.json`. 33 of its 102 files are loaded by tests only indirectly, which accounts for the missing points.
+Doctor Dev 1.3 scores itself **A (98)** with `demo-repository/` ignored through `.doctordev.json`.
 
 The new 1.1 checks cost a well-kept repository at most a point or two (an unpinned third-party action is a low-severity finding), while the real problems they find — an undeclared runtime dependency, a lockfile-less `npm ci` — move the score.
 
@@ -426,7 +452,7 @@ The included `demo-repository/` (deliberately broken) scores **F (53)**: 15 of 1
 <summary><strong>🧪 Evidence-based testing analysis</strong></summary>
 
 - JavaScript/TypeScript structural analysis with `ts-morph`.
-- Python, Go, Java, Kotlin, and Rust symbols, routes, and tests through language adapters.
+- Python, PHP, Ruby, Go, Java, Kotlin, and Rust symbols, routes, and tests through language adapters.
 - Importance scoring for exported functions, services, controllers, middleware, and route handlers.
 - Test-to-source mapping through the import graph, including `require('..')`, the package's own name, workspace packages, path aliases from the closest `tsconfig.json`, and Python packages next to the tests or under any project root.
 - Route detection that ignores HTTP-client calls (`axios.get('/users')`), `app.use()` mounts, and examples inside docstrings; a route counts as tested when a test sends its method to its path.
@@ -558,7 +584,7 @@ npm run scan -- . --fail-under 75 --sarif doctor-dev.sarif --badge doctor-dev-ba
 ```
 
 ```text
-🩺 Doctor Dev 1.2.0  rideshare-api · Express · typescript · npm
+🩺 Doctor Dev 1.3.0  rideshare-api · Express · typescript · npm
 
   Health  F · 53/100  critical
   █████████████████░░░░░░░  Testing         69
@@ -836,14 +862,15 @@ Completed responses include the profile, symbols, routes, tests, mappings, gaps,
 
 ## 🧪 Quality and validation
 
-**201 automated checks** run on `npm test`:
+**250 automated checks** run on `npm test`:
 
 - **API tests** (vitest) — SPA serving, JSON errors, malformed bodies, dotfile protection, same-origin API.
 - **Engine tests** (vitest) — import extraction and resolution, word-level importance rules, score calibration (clean → A, untested → F, diminishing config penalties), full-pipeline grading, CI and env-var context, secret scanning without echoing values, docstring routes.
 - **Regression tests** (vitest) — GitHub URL parsing, clone isolation, credential stripping, test-runner output parsing, route false positives, generated-test imports, ConfigDoctor false positives.
 - **Dependency, workflow, and history tests** (vitest) — undeclared and dev-only imports, bundler and workspace exceptions, lockfile rules, script injection and pwn-request detection, action pinning, git churn ranking inside a larger repository, and git-ignored `.env` files.
-- **Language and route tests** (vitest) — Go, Java, Kotlin, and Rust evidence and symbols; mounted, nested, and decorated routes in seven frameworks; matching by HTTP method; path aliases, `conftest.py`, git-ignored and generated files.
+- **Language and route tests** (vitest) — Python, PHP, Ruby, Go, Java, Kotlin, and Rust evidence and symbols; mounted, nested, and decorated routes in eleven frameworks; matching by HTTP method; path aliases, `conftest.py`, git-ignored and generated files.
 - **Contradiction tests** (vitest) — Docker builds, runtime versions and end of life, documented commands, stale templates, workflow exposures.
+- **False alarm tests** (vitest) — one for each wrong finding that scanning a real project turned up, named after the project.
 - **Hostile input tests** (vitest) — files written to make a parser hang, which every repository from the internet could contain.
 - **Pull request, history, and MCP tests** (vitest) — change sets against a moved base branch, gates on changed files, partial clones, archives that survive a restart and ignore damaged files, both MCP protocol generations.
 - **CLI and export tests** (vitest) — argument validation, quality gates, baselines, config defaults, SARIF structure, badges, GitHub annotations, job summaries, and the export API.
@@ -914,7 +941,7 @@ doctor-dev/
 
 - [x] Repository profiling and technology detection
 - [x] JavaScript/TypeScript structural analysis
-- [x] Python language adapter
+- [x] Python, PHP, Ruby, Go, Java, Kotlin, and Rust adapters
 - [x] Evidence-based test mapping
 - [x] ConfigDoctor cross-file checks
 - [x] Health scoring and priority findings
@@ -927,18 +954,21 @@ doctor-dev/
 - [x] Change hotspots, bus factor, and change coupling
 - [x] Dependency, lockfile, and GitHub Actions supply-chain checks
 - [x] Known vulnerabilities via osv.dev
-- [ ] First-class Java, Go, Rust, C++, C#, PHP, and Ruby adapters
-- [ ] Python dependency checks (imports versus requirements)
-- [ ] Persistent analysis history
+- [x] Python dependency checks (imports versus requirements)
+- [x] Analysis history on your own computer
+- [ ] C# and C++ adapters
+- [ ] Composer and Bundler dependency checks
+- [ ] A published npm package
 - [ ] GitHub App with organization policies
 
 ## ⚠️ Current limitations
 
-- Deep analysis is strongest for JavaScript/TypeScript, with an initial Python adapter. Other ecosystems are profiled without equivalent symbol-level analysis.
+- JavaScript and TypeScript are read with a real syntax tree. The other languages are read with patterns, which can miss unusual formatting. C#, C++, and others are only profiled.
 - Evidence-based coverage is heuristic unless a supported coverage artifact exists.
 - Dynamic imports, generated routes, metaprogramming, and custom harnesses can reduce confidence.
-- Analysis history is in memory (latest 50) and resets with the backend, so badge and SARIF links from the dashboard are temporary — commit the CLI's `--badge` output instead.
-- Dependency checks cover JavaScript and TypeScript; complexity is measured for JS/TS functions only.
+- A hosted deployment keeps analyses in memory only, so its badge and SARIF links are temporary. Commit the CLI's `--badge` output instead. On your own computer the last 50 are saved.
+- Dependency checks cover JavaScript, TypeScript, and Python.
+- Rails and Laravel routes are read from the routes files. Routes that a package or an engine adds are not seen, and the form pages of a resource (`new`, `edit`, `create`) are left out.
 - Change hotspots need git history: GitHub clones are shallow, so use a full local checkout (or `fetch-depth: 0` in CI) for them.
 - Public GitHub repositories are supported; private authentication is not implemented.
 - Local paths must be inside configured analysis roots.

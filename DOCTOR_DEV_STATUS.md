@@ -1,7 +1,7 @@
 # Doctor Dev — Project Status
 
 ## Current Phase
-**Phase 8 — Accuracy, more languages, pull requests, and coding agents (1.2.0)** ✅
+**Phase 9 — Python, PHP, and Ruby as accurate as JavaScript (1.3.0)** ✅
 
 ---
 
@@ -64,6 +64,20 @@ Started from scanning real repositories and tracing every wrong result to its ca
 - **MCP server:** `doctor-dev mcp`, no extra dependency, protocol 2026-07-28 and the older `initialize` handshake
 - GitHub clones fetch 300 commits without old file contents, so change hotspots work for them too
 - `npm run lint` checks for unused code (it used to print "lint ok"); the server listens on localhost outside production
+
+### ✅ Phase 9 — Python, PHP, Ruby, and false alarms (1.3.0)
+Started from scanning 29 public projects with 1.2 and tracing the wrong findings to their causes.
+- **Environment variables:** `envUsage.ts` tells required, optional, and defaulted reads apart in every supported language; the Python
+  default check could never match. Long lists become one finding
+- **Ecosystems:** `ecosystem.ts` and `testFrameworks.ts`; a Laravel, Rails, or Django project with a `package.json` is not Node
+- **PHP and Ruby:** adapters with symbols, complexity, and links; Laravel, Symfony, Slim, and Rails routes with their names
+- **Django:** `djangoRoutes.ts` follows `include()`, class-based views, and DRF routers
+- **Route tests:** `routeTests.ts` is an index built once: URLs, concatenated URLs, route names, and Rails controller actions.
+  A request in a test links it to the controller behind the route
+- **Python dependencies:** `pythonDependencies.ts`, checked on 30 projects; reports only what a lockfile or the declared list proves
+- **Instruction files:** `instructionDocs.ts` finds commands and paths in AGENTS.md, CONTRIBUTING.md, and editor rules that are gone
+- **Hostile input:** `^\s*` in multi-line patterns took quadratic time on blank lines, in new and old code
+- **Project:** npm package prepared (`docs/releasing.md`), `npm run check:package`, CodeQL, security policy, contributing guide, issue forms
 
 **TestPilot Updates**
 - Test file detection (Jest, Vitest, Mocha)
@@ -135,10 +149,10 @@ Or use the **Try Demo Repository** button in the UI (set `DEMO_REPO_PATH` env).
 
 ## Known Issues
 - Test execution (`runTests: true`) requires the target repo to have its own `node_modules`
-- The public-repository scores in the README were measured with 1.1 and need another run
 - History cloning is tested against a local git remote, not yet against github.com
-- Rust support is tested on small fixtures only; Go, Java, and Python were also checked on real projects
-- Django `urls.py` routes, and Ruby, PHP, and C# tests, are not traced
+- Rust support is tested on small fixtures only; the other languages were also checked on real projects
+- Rails routes added by engines and Laravel routes added by packages are not seen
+- C#, C++, and other languages have no adapter
 
 ## Scan from the terminal
 
@@ -149,7 +163,6 @@ npm run scan -- . --fail-under 60 --sarif doctor-dev.sarif
 ```
 
 ## Next Phase
-- Measure the public calibration set again with 1.2
-- Python dependency checks (imports vs requirements / pyproject)
-- Django routes; Ruby and PHP adapters
-- Publish to npm, so `npx` works without cloning
+- First npm release (needs an npm account; the steps are in `docs/releasing.md`)
+- Composer and Bundler dependency checks
+- C# adapter with ASP.NET routes
