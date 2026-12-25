@@ -1,0 +1,48 @@
+name: Publish to npm
+
+# Runs when a GitHub release is published, and only after the repository variable
+# NPM_PUBLISH is set to "true". docs/releasing.md has the one-time setup.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish
+    if: vars.NPM_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # trusted publishing: npm accepts this workflow instead of a stored token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false # a release never runs on files another job cached
+
+      - name: Install
+        run: npm ci --prefix backend
+
+      - name: Check that the tag matches the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "$TAG" = "v$(node -p "require('./backend/package.json').version")"
+
+      - name: Test
+        run: npm test --prefix backend && npm run check:package
+
+      - name: Publish
+        working-directory: backend
+        run: npm publish

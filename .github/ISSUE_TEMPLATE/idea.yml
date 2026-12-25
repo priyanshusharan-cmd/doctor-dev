@@ -1,0 +1,15 @@
+name: Idea
+description: A check, language, or feature you would like
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong that this would have caught?
+      description: A real example says more than a feature description.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Doctor Dev do?

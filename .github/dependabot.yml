@@ -5,6 +5,9 @@ updates:
     directories: ["/", "/backend", "/frontend"]
     schedule:
       interval: weekly
+    # A compromised release is usually found and pulled within days
+    cooldown:
+      default-days: 7
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -20,3 +23,5 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

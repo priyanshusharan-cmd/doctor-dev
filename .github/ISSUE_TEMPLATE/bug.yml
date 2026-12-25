@@ -1,0 +1,23 @@
+name: Something is broken
+description: A crash, an error, or a dashboard problem
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got, with any error message.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [Dashboard, Command line, GitHub Action, MCP server]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and platform
+      placeholder: Doctor Dev 1.3.0, Node 24, macOS

@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # change hotspots read git history
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -41,6 +42,10 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # What npm would publish must install and run on its own
+      - name: Check the npm package
+        run: npm run check:package
 
       - name: Scan the demo repository
         run: node backend/dist/cli/index.js demo-repository --max-items 5
