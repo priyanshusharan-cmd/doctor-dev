@@ -43,6 +43,6 @@ describe('generated tests', () => {
     expect(java.filePath).toBe('src/test/java/shop/CartTest.java');
     expect(java.content).toContain('void shouldReturnTheTotal()');
     expect(generateTestsForGaps([gap({ filePath: 'src/lib.rs' })], 'cargo-test')[0].content).toContain('#[ignore = "TODO: should return the total"]');
-    expect(generateTestsForGaps([gap({ filePath: 'lib/cart.rb' })], 'rspec')).toEqual([]);
+    expect(generateTestsForGaps([gap({ filePath: 'lib/cart.ex' })], 'unknown')).toEqual([]);
   });
 });

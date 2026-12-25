@@ -55,6 +55,20 @@ export function splitCallArgs(text: string, open: number, maxLength = 4_000): { 
   return null;
 }
 
+/** Characters one file may cost in total: a file that opens calls it never closes must not take minutes. */
+const CALL_BUDGET = 4_000_000;
+
+/** `splitCallArgs` for the many calls of one file, with a limit on the work a hostile file can cause. */
+export function callReader(text: string, maxLength = 4_000): (open: number) => { args: string[]; end: number } | null {
+  let budget = CALL_BUDGET;
+  return (open) => {
+    if (budget <= 0) return null;
+    const call = splitCallArgs(text, open, maxLength);
+    budget -= call ? call.end - open + 1 : maxLength;
+    return call;
+  };
+}
+
 /** The value of a plain string literal, or null for anything else. */
 export function stringLiteral(source: string): string | null {
   const m = source.trim().match(/^[fr]?(['"`])((?:(?!\1).)*)\1$/);

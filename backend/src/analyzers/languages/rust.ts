@@ -76,7 +76,7 @@ function linkFiles(repoPath: string, files: string[], read: (rel: string) => str
   for (const f of rustFiles) {
     const dir = crateOf(f);
     if (dir === undefined || !f.slice(dir.length).startsWith('src/')) continue;
-    const crate = crates.get(dir) ?? { name: (readSource(repoPath, path.posix.join(dir, 'Cargo.toml')).match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1] ?? '').replace(/-/g, '_'), modules: new Map() };
+    const crate = crates.get(dir) ?? { name: (readSource(repoPath, path.posix.join(dir, 'Cargo.toml')).match(/^[ \t]*name\s*=\s*"([^"]+)"/m)?.[1] ?? '').replace(/-/g, '_'), modules: new Map() };
     crate.modules.set(moduleOf(f, dir), f);
     crates.set(dir, crate);
   }

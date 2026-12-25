@@ -82,6 +82,8 @@ export interface RouteInfo {
   tested?: boolean;
   filePath: string;
   handlerName?: string;
+  /** File of the controller or view, when routes are declared away from their handlers */
+  handlerFile?: string;
   line: number;
 }
 
@@ -257,6 +259,10 @@ export interface EnvVarInfo {
   definedIn: string[];
   usedIn: string[];
   hasDefault: boolean;
+  /** Code copes when it is missing, without a written default */
+  optional?: boolean;
+  /** Read by the code, and named in no template, document, or deploy file */
+  undocumented?: boolean;
   isSecret: boolean;
 }
 

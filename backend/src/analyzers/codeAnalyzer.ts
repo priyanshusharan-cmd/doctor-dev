@@ -30,18 +30,27 @@ export function isMinified(text: string): boolean {
   return lines.some((l) => l.length > 2_000) || (sample.length > 5_000 && lines.length < 5);
 }
 
+const MIGRATION_RE = /(^|\/)migrations?\/(?:[\w-]+\/)?[\w.-]*\d{3,}[\w.-]*\.(?:py|rb|php|[jt]s)$|(^|\/)migrations\/(?:.*\/)?[\w-]+\.py$|(^|\/)alembic\/versions\/|(^|\/)db\/(?:\w*migrate\/|schema\.rb$)|(^|\/)database\/(?:migrations|seeders|factories)\//;
+
+/** What a file is for, judged from its path. Only production files need tests. */
 export function getSourceType(filePath: string): SourceType {
   const normalized = filePath.replace(/\\/g, '/').toLowerCase();
-  if (/(^|\/)(examples?|samples?|sandbox)\//.test(normalized)) return 'examples';
+  if (/(^|\/)(examples?|samples?|sandbox)\//.test(normalized) || /^(?:packages\/)?playgrounds?\/|(^|\/)template-[\w-]+\/|\.(?:stories|story)\.[jt]sx?$/.test(normalized)) return 'examples';
   if (/(^|\/)(benchmarks?|bench|perf)(\/|\.[a-z]+$)/.test(normalized)) return 'benchmarks';
   if (/(^|\/)(fixtures?|mocks?|__mocks__|e2e)\//.test(normalized)) return 'fixtures';
   if (/(^|\/)docs?\//.test(normalized)) return 'documentation';
   if (/(^|\/)(tests?|__tests__|specs?|test-d|test-types|integration|e2e-tests?)\//.test(normalized) || /\.(test|spec|test-d)\./.test(normalized)) return 'tests';
   // Go keeps shared test helpers in packages such as testutils/ and storagetest/
   if (/\.go$/.test(normalized) && /(^|\/)(test(?:s|utils?|ing|helpers?|data|kit)|(?!contest|latest|greatest|attest|protest|fastest)[a-z0-9]+test)\//.test(normalized)) return 'tests';
-  if (/(^|\/)generated\//.test(normalized)) return 'generated';
-  if (/(^|\/)(build|scripts?|tools?)\//.test(normalized)) return 'build';
+  if (/(^|\/)(?:conftest|tests|test_?utils)\.py$/.test(normalized)) return 'tests';
+  // Schema migrations are written by a tool and run once; nobody unit-tests them
+  if (/(^|\/)generated\//.test(normalized) || MIGRATION_RE.test(normalized)) return 'generated';
+  if (/(^|\/)(build|scripts?|tools?)\/|(^|\/)db\/seeds(?:\/|\.rb$)/.test(normalized)) return 'build';
   if (/(^|\/)configs?\//.test(normalized) || filePath.includes('.config.')) return 'configuration';
+  // Django settings and the entry points `startproject` writes
+  if (/(^|\/)settings(?:\/[\w-]+)?\.py$|(^|\/)(?:wsgi|asgi)\.py$|^(?:[\w-]+\/)?manage\.py$/.test(normalized)) return 'configuration';
+  // Entry scripts a PHP framework ships; they only hand over to the application
+  if (/(^|\/)bootstrap\/\w+\.php$|(^|\/)public\/index\.php$|^server\.php$/.test(normalized)) return 'configuration';
   return 'production';
 }
 
@@ -63,7 +72,7 @@ export function analyzeCode(
   const symbols: CodeSymbol[] = [];
   const routes: RouteInfo[] = [];
 
-  const jsTsFiles = sourceFiles.filter((f) => /\.(ts|tsx|js|jsx|mjs|cjs)$/i.test(f));
+  const jsTsFiles = sourceFiles.filter((f) => /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/i.test(f));
   if (jsTsFiles.length === 0) return { symbols, routes };
 
   // Parse from text in an in-memory project: TypeScript never touches the disk, loads no

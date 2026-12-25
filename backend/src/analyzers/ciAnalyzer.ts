@@ -3,10 +3,10 @@ import { readFileSafe } from '../utils/security';
 import { issue } from './issue';
 import type { ConfigIssue, RepositoryProfile } from '../types';
 
-/** Commands that run a test suite directly. */
-const TEST_COMMAND_RE = /\b(?:npm|pnpm|yarn|bun|nub)\s+(?:run\s+)?(?:test|t)\b|\bnpx\s+(?:vitest|jest|mocha|ava|playwright)\b|\b(?:vitest|jest|mocha|ava|borp|playwright\s+test|cypress\s+run|pytest|tox|nox|go\s+test|cargo\s+test|mvn\s+(?:-\S+\s+)*(?:test|verify)|gradle\w*\s+test|rspec|phpunit|deno\s+test|node\s+--test|make\s+(?:test|tests|check|ci|coverage))\b/;
+/** Commands that run a test suite directly, in every supported ecosystem. */
+const TEST_COMMAND_RE = /\b(?:npm|pnpm|yarn|bun|nub)\s+(?:run\s+)?(?:test|t)\b|\bnpx\s+(?:vitest|jest|mocha|ava|playwright)\b|\b(?:vitest|jest|mocha|ava|borp|playwright\s+test|cypress\s+run|pytest|tox|nox|go\s+test|cargo\s+test|mvn\s+(?:-\S+\s+)*(?:test|verify)|gradle\w*\s+test|rspec|phpunit|deno\s+test|node\s+--test|make\s+(?:test|tests|check|ci|coverage)|manage\.py\s+test|(?:artisan|rails|dotnet|hatch|swift|mix)\s+test|composer\s+(?:run(?:-script)?\s+)?tests?|pest|rake\s+(?:test|spec)|python3?\s+-m\s+unittest)\b|\brake\s*$|(?:^|[\s"'/])(?:scripts?|bin)\/(?:run[-_])?(?:tests?|ci|specs?)\b/m;
 /** Any package-manager install, whatever the tool. */
-const INSTALL_RE = /\b(?:npm|pnpm|yarn|bun|nub|deno)\s+(?:ci|install|i)\b|^\s*-?\s*(?:run:\s*)?yarn\s*$|\bpip3?\s+install\b|\b(?:poetry|pdm|hatch|uv|rye)\s+(?:install|sync)\b|\bbundle\s+install\b|\bcomposer\s+install\b|\bgo\s+(?:mod\s+download|build)\b|\bcargo\s+(?:build|fetch)\b|bahmutov\/npm-install|run_install:\s*true/m;
+const INSTALL_RE = /\b(?:npm|pnpm|yarn|bun|nub|deno)\s+(?:ci|install|i)\b|^[ \t]*-?\s*(?:run:\s*)?yarn\s*$|\bpip3?\s+install\b|\b(?:poetry|pdm|hatch|uv|rye)\s+(?:install|sync)\b|\bbundle\s+install\b|\bcomposer\s+install\b|\bgo\s+(?:mod\s+download|build)\b|\bcargo\s+(?:build|fetch)\b|bahmutov\/npm-install|pnpm\/setup@|action-setup-pnpm@|run_install:\s*true/m;
 /** Steps that delegate to another workflow, whose contents are not visible here. */
 const DELEGATES_RE = /uses:\s*(?:\.\/\.github\/workflows\/|\S+\/\.github\/workflows\/)/;
 const SCRIPT_RUNNER_RE = /\b(vitest|jest|mocha|ava|tap|borp|playwright|cypress|node\s+--test|tsx\s+--test|uvu|karma|pytest)\b/;
@@ -28,6 +28,12 @@ export function workflowRunsTests(content: string, scripts: Record<string, strin
     if (/run\s+\$\{\{\s*matrix\./.test(content) && new RegExp(`[\\[\\s,'"]${escaped}[\\]\\s,'"]`).test(content)) return true;
   }
   return false;
+}
+
+/** A workflow with the steps of the composite actions it uses from this repository (`uses: ./.github/actions/setup`). */
+function withLocalActions(repoPath: string, content: string): string {
+  const folders = new Set([...content.matchAll(/uses:\s*['"]?\.\/([\w./-]+)/g)].map((m) => m[1]).filter((f) => !f.includes('..') && !/\.ya?ml$/.test(f)));
+  return [content, ...[...folders].map((f) => readFileSafe(path.join(repoPath, f, 'action.yml')) ?? readFileSafe(path.join(repoPath, f, 'action.yaml')) ?? '')].join('\n');
 }
 
 /** Major Node versions a workflow pins: scalars, matrix lists, `18.x`, `'20.11.0'`. */
@@ -63,13 +69,16 @@ export async function analyzeCi(
   for (const ciFile of ciFiles) {
     const raw = readFileSafe(path.join(repoPath, ciFile));
     if (!raw) continue;
-    const content = raw.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
+    const content = withLocalActions(repoPath, raw).split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
     const delegates = DELEGATES_RE.test(content);
     anyDelegates ||= delegates;
     testedMajors.push(...pinnedNodeMajors(content));
+    // A workflow called tests.yml may build its command from matrix variables
+    if (/(?:^|[/_-])(?:tests?|specs?)(?:[_-][\w-]+)?\.ya?ml$/i.test(ciFile)) anyRunsTests = true;
     if (!workflowRunsTests(content, profile.scripts)) continue;
     anyRunsTests = true;
-    const nodeTests = /\b(?:npm|pnpm|yarn|bun|nub)\b/.test(content);
+    // `testCommand: npm test` is an input of an action that brings its own setup
+    const nodeTests = content.split('\n').some((l) => /\b(?:npm|pnpm|yarn|bun|nub)\s+(?:run\s+)?\w/.test(l) && !/^\s*-?\s*[\w-]*command[\w-]*\s*:/i.test(l));
     if (nodeTests && !INSTALL_RE.test(content) && !delegates) noInstall.push(ciFile);
   }
 

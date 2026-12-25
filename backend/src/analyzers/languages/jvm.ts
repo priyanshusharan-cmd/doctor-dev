@@ -77,7 +77,7 @@ function linkFiles(_repoPath: string, files: string[], read: (rel: string) => st
   const packages = new Map<string, Map<string, string>>();
   const parsed = jvmFiles.map((file) => {
     const code = blankCode(read(file) ?? '');
-    const pkg = code.match(/^\s*package\s+([\w.]+)/m)?.[1] ?? '';
+    const pkg = code.match(/^[ \t]*package\s+([\w.]+)/m)?.[1] ?? '';
     const names = packages.get(pkg) ?? new Map<string, string>();
     const declared = [...code.matchAll(TYPE_RE)].map((m) => m[1]);
     if (file.endsWith('.kt')) declared.push(...[...code.matchAll(/^fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)/gm)].map((m) => m[1]));
@@ -88,10 +88,10 @@ function linkFiles(_repoPath: string, files: string[], read: (rel: string) => st
   });
 
   for (const { file, code, pkg } of parsed) {
-    const used = identifiers(code.replace(/^\s*(?:import|package)\s.*$/gm, ''));
+    const used = identifiers(code.replace(/^[ \t]*(?:import|package)\s.*$/gm, ''));
     const own = packages.get(pkg)!;
     for (const id of used) link(edges, file, own.get(id));
-    for (const m of code.matchAll(/^\s*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*(?:as\s+\w+\s*)?;?\s*$/gm)) {
+    for (const m of code.matchAll(/^[ \t]*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*(?:as\s+\w+\s*)?;?\s*$/gm)) {
       if (m[2]) {
         const names = packages.get(m[1]);
         if (names) for (const id of used) link(edges, file, names.get(id));

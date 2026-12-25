@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { builtinModules } from 'node:module';
+import { ts } from 'ts-morph';
 import { repoGlob } from '../utils/repoFiles';
 import { parseJsonSafe, readFileSafe } from '../utils/security';
 import { getSourceType } from './codeAnalyzer';
@@ -18,7 +19,7 @@ import type { ConfigIssue, DependencyProblem, DependencyReport, PackageManager, 
 
 const BUILTINS = new Set(builtinModules.flatMap((m) => [m, m.split('/')[0]]));
 /** Modules the host runtime provides; they are never installed from npm. */
-const HOST_PROVIDED = new Set(['electron', 'vscode', 'obsidian', 'k6', 'bun', 'deno', 'cloudflare', 'react-native']);
+const HOST_PROVIDED = new Set(['pnpapi', 'electron', 'vscode', 'obsidian', 'k6', 'bun', 'deno', 'cloudflare', 'react-native']);
 /** Seeing any of these means the package is bundled, so devDependencies ship inside the bundle. */
 const BUNDLERS = ['vite', 'webpack', 'rollup', 'esbuild', 'tsup', 'parcel', 'next', 'nuxt', '@sveltejs/kit', 'astro',
   'react-scripts', '@remix-run/dev', 'gatsby', '@angular/cli', '@angular-devkit/build-angular', '@vercel/ncc',
@@ -45,6 +46,8 @@ interface Manifest {
   isPrivate: boolean;
   runtime: Set<string>;
   dev: Set<string>;
+  /** Installed only where they fit the platform, and loaded by whatever needs them */
+  optional: Set<string>;
   bundled: boolean;
   /** package.json text without the dependency lists, for config-by-name references */
   configText: string;
@@ -99,6 +102,7 @@ function readManifest(repoPath: string, file: string): Manifest | null {
     isPrivate: pkg.private === true,
     runtime,
     dev,
+    optional: new Set(keys(pkg.optionalDependencies)),
     bundled: all.some((d) => BUNDLERS.includes(d)) || BUNDLE_SCRIPT_RE.test(scriptsText),
     configText: JSON.stringify(rest),
     scriptsText,
@@ -129,6 +133,45 @@ function usedInScripts(scripts: string, name: string): boolean {
   return [name, bin].some((n) => new RegExp(`(^|[\\s/'"=(&|;])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[\\s'"@/:)&|;])`, 'm').test(scripts));
 }
 
+/**
+ * A project generator holds whole source files in template strings, whose lines look like
+ * imports. A syntax tree tells the two apart; it is only built for suspects.
+ */
+function isRealImport(file: string, content: string, spec: string): boolean {
+  if (!content.includes('`') || !/\.[mc]?[jt]sx?$/.test(file)) return true;
+  const names = (node: ts.Node): boolean => {
+    const literal = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier
+      : ts.isCallExpression(node) ? node.arguments[0] : undefined;
+    return (literal !== undefined && ts.isStringLiteralLike(literal) && literal.text === spec) || (ts.forEachChild(node, names) ?? false);
+  };
+  return names(ts.createSourceFile(file, content, ts.ScriptTarget.Latest, false));
+}
+
+/** A package name standing on its own in configuration: quoted, or a command-line argument. */
+function namedIn(text: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[\\s'"\`=~(\\[]|node_modules/)${escaped}(?:['"\`/\\s,)\\]]|$)`, 'm').test(text);
+}
+
+const LAST_LOOK_GLOBS = ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,vue,svelte,astro,json,jsonc,json5,yml,yaml,toml,html,php,rb,erb,py}', '**/.*rc'];
+
+/**
+ * Before a dependency is called unused, look for its name in every file: generated code,
+ * tool configuration, and build scripts are not part of the import scan.
+ */
+async function mentionedAnywhere(repoPath: string, dir: string, names: string[]): Promise<Set<string>> {
+  const left = new Set(names);
+  const found = new Set<string>();
+  const files = await repoGlob(LAST_LOOK_GLOBS, { cwd: repoPath, dot: true, deep: 10, ignore: [...IGNORE, '**/package.json', '**/*lock*.{json,yaml,yml}', '**/composer.lock'] });
+  for (const f of files.filter((file) => inDir(file, dir)).slice(0, 8_000)) {
+    if (left.size === 0) break;
+    const text = readFileSafe(path.join(repoPath, f), 512_000);
+    if (!text) continue;
+    for (const name of left) if (text.includes(name) && namedIn(text, name)) { left.delete(name); found.add(name); }
+  }
+  return found;
+}
+
 export interface DependencyAnalysis {
   report: DependencyReport;
   issues: ConfigIssue[];
@@ -141,7 +184,7 @@ export async function analyzeDependencies(
   read: (rel: string) => string | null = (rel) => readFileSafe(path.join(repoPath, rel), 512_000),
 ): Promise<DependencyAnalysis> {
   const manifestFiles = (await repoGlob('**/package.json', { cwd: repoPath, ignore: IGNORE, deep: 6, suppressErrors: true }))
-    .filter((f) => !/(^|\/)(fixtures?|__fixtures__|examples?|test|tests|__tests__)\//.test(f))
+    .filter((f) => !/(^|\/)(fixtures?|__fixtures__|examples?|test|tests|__tests__)\//.test(f) && getSourceType(f) !== 'examples')
     .sort((a, b) => b.length - a.length);
   const manifests = manifestFiles.map((f) => readManifest(repoPath, f)).filter((m): m is Manifest => m !== null);
   const report: DependencyReport = { manifests: manifests.map((m) => m.file).reverse(), declared: 0, unlisted: [], devOnlyInProduction: [], unused: [], lockfiles: [] };
@@ -156,7 +199,7 @@ export async function analyzeDependencies(
   const files = [...new Set([
     ...profile.sourceFiles, ...profile.testFiles, ...(profile.helperFiles ?? []), ...(profile.fixtureFiles ?? []),
     ...(profile.benchmarkFiles ?? []), ...extraFiles,
-  ])].filter((f) => !f.endsWith('.py')).slice(0, 6_000);
+  ])].filter((f) => !/\.(?:py|rb|php|go|rs|java|kt|cs)$/.test(f) && getSourceType(f) !== 'examples').slice(0, 6_000);
 
   const unlisted = new Map<string, DependencyProblem>();
   const devOnly = new Map<string, DependencyProblem>();
@@ -186,7 +229,8 @@ export async function analyzeDependencies(
     const uses = TEXT_ONLY_RE.test(file) ? [] : extractPackageImports(content);
     if (uses.length === 0) continue;
     const ups = ancestors(m);
-    const isProduction = getSourceType(file) === 'production' && !/\.(?:stories|story)\.[jt]sx?$/.test(file);
+    const sourceType = getSourceType(file);
+    const isProduction = sourceType === 'production' && !/\.(?:stories|story)\.[jt]sx?$/.test(file);
     for (const { name, typeOnly, spec } of uses) {
       if (isAliased(file, spec)) continue;
       if (!used.has(m)) used.set(m, new Set());
@@ -196,7 +240,7 @@ export async function analyzeDependencies(
       const runtimeVisible = m.runtime.has(name) || ups.some((a) => a.runtime.has(name));
       const devVisible = m.dev.has(name) || ups.some((a) => a.dev.has(name));
       if (!runtimeVisible && !devVisible) {
-        if (!typeOnly && !isLocalPath(repoPath, m.dir, name, localCache)) record(unlisted, name, m, file, isProduction);
+        if (!typeOnly && !isLocalPath(repoPath, m.dir, name, localCache) && sourceType !== 'fixtures' && isRealImport(file, content, spec)) record(unlisted, name, m, file, isProduction);
       } else if (!runtimeVisible && isProduction && !typeOnly && !m.bundled && !ups.some((a) => a.bundled)) {
         record(devOnly, name, m, file, true);
       }
@@ -210,12 +254,16 @@ export async function analyzeDependencies(
     const declared = [...m.runtime, ...m.dev];
     const isNativeApp = m.runtime.has('expo') || m.runtime.has('react-native');
     for (const name of m.runtime) {
-      if (isNativeApp && AUTOLINKED.test(name)) continue;
+      if ((isNativeApp && AUTOLINKED.test(name)) || m.optional.has(name)) continue;
       if (usedHere.has(name) || IMPLICIT_RUNTIME.test(name) || usedInScripts(m.scriptsText, name) || quotedIn(text, name)) continue;
       // A peer of a declared plugin: `@langchain/langgraph` for `@langchain/langgraph-checkpoint-mongodb`
       if (declared.some((d) => d !== name && d.startsWith(`${name}-`))) continue;
       report.unused.push({ name, manifest: m.file });
     }
+    const suspects = report.unused.filter((u) => u.manifest === m.file).map((u) => u.name);
+    if (suspects.length === 0) continue;
+    const mentioned = await mentionedAnywhere(repoPath, m.dir, suspects);
+    report.unused = report.unused.filter((u) => u.manifest !== m.file || !mentioned.has(u.name));
   }
 
   report.unlisted = [...unlisted.values()].sort((a, b) => Number(b.inProduction) - Number(a.inProduction) || b.files.length - a.files.length);

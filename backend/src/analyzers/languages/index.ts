@@ -34,9 +34,11 @@ import { PythonAdapter } from './python';
 import { GoAdapter } from './go';
 import { JvmAdapter } from './jvm';
 import { RustAdapter } from './rust';
+import { PhpAdapter } from './php';
+import { RubyAdapter } from './ruby';
 
 // Registry of all available language adapters
-const adapters: LanguageAdapter[] = [JavaScriptAdapter, PythonAdapter, GoAdapter, JvmAdapter, RustAdapter];
+const adapters: LanguageAdapter[] = [JavaScriptAdapter, PythonAdapter, GoAdapter, JvmAdapter, RustAdapter, PhpAdapter, RubyAdapter];
 
 export function registerAdapter(adapter: LanguageAdapter) {
   adapters.push(adapter);

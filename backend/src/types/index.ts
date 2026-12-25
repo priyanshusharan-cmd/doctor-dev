@@ -36,7 +36,7 @@ export interface AnalysisSummary {
 
 export type Language = 'typescript' | 'javascript' | 'mixed' | 'python' | 'java' | 'go' | 'rust' | 'ruby' | 'php' | 'c++' | 'unknown';
 export type PackageManager = 'npm' | 'yarn' | 'pnpm' | 'bun' | 'pip' | 'poetry' | 'maven' | 'gradle' | 'cargo' | 'go-modules' | 'bundler' | 'composer' | 'unknown';
-export type TestFramework = 'jest' | 'vitest' | 'mocha' | 'jasmine' | 'ava' | 'node-test' | 'pytest' | 'unittest' | 'junit' | 'cargo-test' | 'go-test' | 'rspec' | 'phpunit' | 'unknown';
+export type TestFramework = 'jest' | 'vitest' | 'mocha' | 'jasmine' | 'ava' | 'node-test' | 'pytest' | 'unittest' | 'junit' | 'cargo-test' | 'go-test' | 'rspec' | 'minitest' | 'phpunit' | 'pest' | 'unknown';
 
 export interface TestFrameworkEvidence {
   framework: TestFramework | string;
@@ -131,6 +131,12 @@ export interface RouteInfo {
   filePath: string;
   sourceType: SourceType;
   handlerName?: string;
+  /** File of the controller or view, when routes are declared away from their handlers */
+  handlerFile?: string;
+  /** Controller action, for frameworks whose tests call it by name */
+  action?: string;
+  /** Name tests can build the URL from: `route('users.show')`, `reverse('user-detail')`, `user_path` */
+  name?: string;
   line: number;
   /** Whether a test sends this method to this path (production routes only) */
   tested?: boolean;
@@ -335,6 +341,10 @@ export interface EnvVarInfo {
   definedIn: string[];
   usedIn: string[];
   hasDefault: boolean;
+  /** Code copes when it is missing, without a written default */
+  optional?: boolean;
+  /** Read by the code, and named in no template, document, or deploy file */
+  undocumented?: boolean;
   /** Values are NEVER stored — only name + secret flag */
   isSecret: boolean;
 }

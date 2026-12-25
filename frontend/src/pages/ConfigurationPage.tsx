@@ -21,7 +21,7 @@ export default function ConfigurationPage({ result }: { result: AnalysisResult }
   const counts = (['critical', 'high', 'medium', 'low'] as const).map((s) => [s, issues.filter((i) => i.severity === s).length] as const);
   const categoryCounts = issues.reduce<Partial<Record<IssueCategory, number>>>((acc, i) => ({ ...acc, [i.category]: (acc[i.category] ?? 0) + 1 }), {});
   const visibleIssues = issueCategory === 'all' ? issues : issues.filter((i) => i.category === issueCategory);
-  const missingVars = envVars.filter((v) => v.usedIn.length > 0 && v.definedIn.length === 0 && (v.category === 'APPLICATION' || v.category === 'DATABASE' || v.category === 'SERVICE' || !v.category));
+  const missingVars = envVars.filter((v) => v.undocumented && !v.optional);
   const uniquePorts = new Set(portMentions.filter((p) => p.isServerListen !== false).map((p) => p.port));
   const portConflict = uniquePorts.size > 1;
   const filteredEnv = envFilter === 'ALL' ? envVars : envVars.filter((v) => v.category === envFilter);
@@ -136,9 +136,10 @@ export default function ConfigurationPage({ result }: { result: AnalysisResult }
                     <tr key={v.name} className={missing ? 'bg-high/20' : ''}>
                       <td className="font-mono font-bold text-[13px]">{v.name}</td>
                       <td><span className="nb-badge bg-card">{v.category ?? 'APPLICATION'}</span></td>
-                      <td className="text-xs font-mono">{v.definedIn.length > 0 ? v.definedIn.join(', ') : missing ? <span className={`nb-badge ${severityFill('high')}`}>not documented</span> : <span className="text-muted">system / runtime</span>}</td>
+                      <td className="text-xs font-mono">{v.definedIn.length > 0 ? v.definedIn.join(', ') : v.undocumented ? <span className={`nb-badge ${severityFill(v.optional ? 'low' : 'high')}`}>not documented</span>
+                        : <span className="text-muted">{['APPLICATION', 'DATABASE', 'SERVICE'].includes(v.category ?? '') ? (v.hasDefault ? 'default in code' : 'docs or deploy files') : 'system / runtime'}</span>}</td>
                       <td className="text-right font-mono tabular">{v.usedIn.length}</td>
-                      <td>{v.hasDefault ? <Check className="w-4 h-4" strokeWidth={3} aria-label="has a default" /> : <span className="text-muted">—</span>}</td>
+                      <td>{v.hasDefault ? <Check className="w-4 h-4" strokeWidth={3} aria-label="has a default" /> : <span className="text-muted">{v.optional ? 'optional' : '—'}</span>}</td>
                       {showSecrets && <td>{v.isSecret ? <span className="nb-badge bg-high">secret</span> : <span className="text-muted">—</span>}</td>}
                     </tr>
                   );

@@ -42,11 +42,11 @@ function countTestsInText(text: string, filePath: string): number {
   let count = standardMatches ? standardMatches.length : 0;
 
   // 2. Python pytest / unittest: def test_*
-  const pyMatches = text.match(/^\s*def\s+test_[a-zA-Z0-9_]+/gm);
+  const pyMatches = text.match(/^[ \t]*def\s+test_[a-zA-Z0-9_]+/gm);
   if (pyMatches) count += pyMatches.length;
 
   // 3. Go: func Test*(t *testing.T)
-  const goMatches = text.match(/^\s*func\s+Test[a-zA-Z0-9_]+/gm);
+  const goMatches = text.match(/^[ \t]*func\s+Test[a-zA-Z0-9_]+/gm);
   if (goMatches) count += goMatches.length;
 
   // 4. Rust: #[test]
@@ -56,6 +56,10 @@ function countTestsInText(text: string, filePath: string): number {
   // 5. Java: @Test
   const javaMatches = text.match(/@Test\b/g);
   if (javaMatches) count += javaMatches.length;
+
+  // Ruby: `it 'does x' do`, `test 'x' do`, `should 'x' do`; PHPUnit: testX() and #[Test]
+  if (filePath.endsWith('.rb')) count += text.match(/^[ \t]*(?:it|specify|scenario|test|should)\s+['"]/gm)?.length ?? 0;
+  if (filePath.endsWith('.php')) count += text.match(/\bfunction\s+test\w+|#\[Test\]|@test\b/g)?.length ?? 0;
 
   // 6. Standalone runnable test scripts (e.g. Node.js test/parallel/test-*.js or TAP assertion scripts)
   // If no it/test wrapper found, but file contains assertions, it represents at least 1 test case.
@@ -282,7 +286,7 @@ export function analyzeTests(
   for (const rel of testFiles.filter((f) => f.endsWith('.py')).slice(0, 100)) {
     const text = readFileSafe(path.join(repoPath, rel));
     if (!text) continue;
-    const itBlocks = (text.match(/^\s*(?:async\s+)?def\s+test_[A-Za-z0-9_]+/gm) ?? [])
+    const itBlocks = (text.match(/^[ \t]*(?:async\s+)?def\s+test_[A-Za-z0-9_]+/gm) ?? [])
       .map((m) => m.replace(/^\s*(?:async\s+)?def\s+/, ''))
       .slice(0, 20);
     const describeBlocks = (text.match(/^class\s+(Test[A-Za-z0-9_]*)/gm) ?? []).map((m) => m.replace(/^class\s+/, ''));

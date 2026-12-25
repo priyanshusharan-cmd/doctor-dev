@@ -3,6 +3,7 @@ import execa from 'execa';
 import fg from 'fast-glob';
 import { isSecretName, readFileSafe } from '../utils/security';
 import { getSourceType } from './codeAnalyzer';
+import { ENV_TEMPLATE_RE } from './envVars';
 import { issue } from './issue';
 import type { ConfigIssue, RepositoryProfile } from '../types';
 
@@ -17,6 +18,8 @@ const KNOWN_SECRET_PATTERNS: Array<{ kind: string; re: RegExp }> = [
   { kind: 'Google API key', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { kind: 'OpenAI/Anthropic API key', re: /\bsk-(?:proj-|ant-[a-z0-9]+-)?[A-Za-z0-9_-]{32,}\b/ },
 ];
+/** Key material after the header, on the same line or the next. Code that assembles a PEM file has only the header. */
+const PEM_BODY_RE = /PRIVATE KEY-----(?:\\[rn]|[\s"'`+,.\\])*[A-Za-z0-9+/=]{24,}/;
 /** `password = "…"` style assignments of a literal. */
 const ASSIGNED_SECRET_RE = /\b([A-Za-z_]*(?:password|passwd|secret|api_?key|apikey|access_?token|auth_?token|private_?key)[A-Za-z_]*)\b\s*[:=]\s*['"]([^'"\s]{8,})['"]/i;
 const PLACEHOLDER_RE = /^(?:x+|\*+|\.+|<.*>|\$\{.*\}|%.*%|\{\{.*\}\})$|change.?(?:me|this|it)|replace.?me|example|your[_-]|placeholder|dummy|sample|redacted|test|fake|secret$|password$|^process\.env|(x{4,}|X{4,}|\*{4,}|0{8,}|1234)/i;
@@ -28,7 +31,6 @@ function looksLikeSecretValue(value: string): boolean {
 }
 
 const ENV_FILE_IGNORE = ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/build/**', '**/vendor/**'];
-const TEMPLATE_ENV_RE = /\.env\.(?:example|sample|template|defaults|dist)$/i;
 
 /**
  * Files git ignores. A local checkout has .env files on disk that never reach the
@@ -59,7 +61,7 @@ async function scanEnvFiles(repoPath: string): Promise<ConfigIssue[]> {
   const files = found.filter((f) => !ignored.has(f));
   for (const rel of files) {
     // Templates, and fixtures that tests load on purpose, are expected to be committed
-    if (TEMPLATE_ENV_RE.test(rel) || /(^|\/)(tests?|__tests__|fixtures?|examples?|docs?|samples?)\//i.test(rel)) continue;
+    if (ENV_TEMPLATE_RE.test(rel) || getSourceType(rel) === 'examples' || /(^|\/)(tests?|__tests__|fixtures?|examples?|docs?|samples?)\//i.test(rel)) continue;
     const content = readFileSafe(path.join(repoPath, rel), 200_000);
     if (!content) continue;
     const keys = content.split('\n')
@@ -71,14 +73,17 @@ async function scanEnvFiles(repoPath: string): Promise<ConfigIssue[]> {
       .map((m) => m[1]);
     if (keys.length === 0) continue;
     const secretKeys = keys.filter(isSecretName);
-    const testOnly = /\.env\.(?:test|ci|e2e)$/i.test(rel);
+    const testOnly = /\.env\.(?:test|testing|ci|e2e)$/i.test(rel);
+    // Frameworks commit .env.development on purpose; its secrets are often throwaway, but not always
+    const development = /\.env\.(?:dev|development)$/i.test(rel);
     issues.push(issue(
-      secretKeys.length > 0 && !testOnly ? 'critical' : 'low',
-      0.9, 'security',
+      secretKeys.length === 0 || testOnly ? 'low' : development ? 'medium' : 'critical',
+      development ? 0.6 : 0.9, 'security',
       secretKeys.length > 0 ? `Secrets committed in ${rel}` : `Environment file committed: ${rel}`,
       `\`${rel}\` is in the repository with ${keys.length} value(s)${secretKeys.length > 0 ? `, including secret-looking keys ${secretKeys.slice(0, 5).join(', ')}` : ''}. Values are not shown.`,
       `Remove \`${rel}\` from version control, add it to .gitignore, and rotate any real credentials it contained. Commit a \`.env.example\` with placeholders instead.`,
-      { filePath: rel, evidence: [`Keys with values: ${keys.slice(0, 8).join(', ')}`] },
+      { filePath: rel, evidence: [`Keys with values: ${keys.slice(0, 8).join(', ')}`],
+        whyUncertain: development ? 'Values that only ever protect a local database are harmless.' : undefined },
     ));
   }
   return issues;
@@ -96,7 +101,7 @@ function scanSourceForSecrets(repoPath: string, files: string[]): ConfigIssue[] 
       if (line.length > 2_000) continue; // minified
       const known = KNOWN_SECRET_PATTERNS.find((p) => {
         const hit = line.match(p.re)?.[0];
-        return hit !== undefined && (p.kind === 'private key' || !PLACEHOLDER_RE.test(hit));
+        return hit !== undefined && (p.kind === 'private key' ? PEM_BODY_RE.test(`${line}\n${lines[i + 1] ?? ''}`) : !PLACEHOLDER_RE.test(hit));
       });
       if (known) {
         issues.push(issue(
@@ -126,7 +131,7 @@ function scanSourceForSecrets(repoPath: string, files: string[]): ConfigIssue[] 
 /** Security checks: committed environment files and hardcoded credentials. */
 export async function analyzeSecurity(repoPath: string, profile: RepositoryProfile): Promise<ConfigIssue[]> {
   const scanned = [
-    ...profile.sourceFiles.filter((f) => getSourceType(f) === 'production'),
+    ...profile.sourceFiles.filter((f) => ['production', 'configuration'].includes(getSourceType(f))),
     ...profile.configFiles.filter((f) => !/readme|\.md$/i.test(f)),
   ];
   return [...await scanEnvFiles(repoPath), ...scanSourceForSecrets(repoPath, scanned)];

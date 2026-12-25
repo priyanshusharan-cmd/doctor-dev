@@ -1,8 +1,41 @@
 {
-  "name": "@doctor-dev/backend",
-  "version": "1.2.0",
-  "private": true,
+  "name": "@priyanshusharan-cmd/doctor-dev",
+  "version": "1.3.0",
+  "description": "Find what will break before your developers do: untested code, configuration drift, and dependency risks, from the terminal, CI, or a coding agent.",
+  "keywords": [
+    "static-analysis",
+    "testing",
+    "test-coverage",
+    "configuration",
+    "dependencies",
+    "ci",
+    "sarif",
+    "mcp",
+    "repository-health"
+  ],
+  "license": "MIT",
+  "author": "priyanshusharan-cmd",
+  "homepage": "https://github.com/priyanshusharan-cmd/doctor-dev#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/priyanshusharan-cmd/doctor-dev.git",
+    "directory": "backend"
+  },
+  "bugs": "https://github.com/priyanshusharan-cmd/doctor-dev/issues",
   "main": "dist/server.js",
+  "bin": {
+    "doctor-dev": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
@@ -12,7 +45,8 @@
     "test": "vitest run && tsx src/tests/benchmarks.test.ts",
     "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "eval": "tsx src/tests/evalRepos.ts",
-    "scan": "tsx src/cli/index.ts"
+    "scan": "tsx src/cli/index.ts",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -21,6 +55,7 @@
     "express": "^4.19.2",
     "fast-glob": "^3.3.2",
     "picomatch": "^4.0.7",
+    "smol-toml": "^1.9.1",
     "ts-morph": "^28.0.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
@@ -33,11 +68,5 @@
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
-  },
-  "bin": {
-    "doctor-dev": "dist/cli/index.js"
-  },
-  "engines": {
-    "node": ">=22"
   }
 }
