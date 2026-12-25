@@ -120,7 +120,9 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
     process.stdout.write(stdout);
 
     if (env.GITHUB_ACTIONS === 'true') {
-      for (const line of annotations(result)) process.stdout.write(`${line}\n`);
+      // The runner reads annotations from both streams; `--format json` must leave only JSON on stdout
+      const stream = opts.format === 'pretty' ? process.stdout : process.stderr;
+      for (const line of annotations(result)) stream.write(`${line}\n`);
       if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, `${toMarkdown(result)}\n`);
       if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `score=${result.healthScore.overall}\ngrade=${result.healthScore.grade}\n`);
     }

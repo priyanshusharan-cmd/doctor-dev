@@ -153,7 +153,7 @@ export function resolveRouteMounts(routes: RouteInfo[], files: string[], read: (
   let nestPrefix = '';
   const pyFiles = files.filter((f) => f.endsWith('.py'));
   for (const file of pyFiles) {
-    for (const m of (read(file) ?? '').matchAll(/^\s*([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?=\s*['"](\/[^'"\n]*)['"]/gm)) constants.set(m[1], m[2]);
+    for (const m of (read(file) ?? '').matchAll(/^[ \t]*([A-Z][A-Z0-9_]*)\s*(?::[^=\n]+)?=\s*['"](\/[^'"\n]*)['"]/gm)) constants.set(m[1], m[2]);
   }
   for (const file of files) {
     const text = read(file);

@@ -33,7 +33,7 @@ controllers/  Route handler logic
 services/     Orchestration (pipeline)
 analyzers/
   repository/ Stack detection, metadata extraction
-  languages/  Adapters: JS/TS, Python, Go, Java/Kotlin, Rust (symbols, routes, file links)
+  languages/  Adapters: JS/TS, Python, PHP, Ruby, Go, Java/Kotlin, Rust (symbols, routes, file links)
   testing/    Test-gap detection, coverage estimation
   config/     Env vars, Docker, CI, port, secret scanning
   runtime/    Node version, engine compatibility
@@ -136,6 +136,8 @@ Repository
 - Regex is acceptable for config file scanning and pattern matching.
 - All analysis results are structured JSON. Do not return unstructured text blobs.
 - A finding must be true on real repositories: before adding a check, run it on several and remove its false alarms.
+- Patterns run over untrusted files: in a multi-line pattern write `^[ \t]*`, not `^\s*` (it also matches newlines, and takes
+  quadratic time on blank lines), bound every repeat, and add the worst input to `hostileInput.test.ts`.
 - Generated tests never contain an assertion that passes without checking anything; use `todo` or a skip.
 - Coverage estimation is heuristic (file/symbol-level), not instrumented — label it as such.
 

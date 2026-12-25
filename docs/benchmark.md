@@ -1,5 +1,7 @@
 # Doctor Dev Benchmarks
 
+> These are the first measurements, from version 1.0. The current table is in the [README](../README.md#-how-the-score-works), under "Calibration on real repositories".
+
 This document records the results of benchmarking the Doctor Dev repository health analyzer against several highly popular open-source repositories. The goal is to verify that mature projects receive realistic grades rather than being heavily penalized by naive heuristics.
 
 ## Methodology
@@ -46,6 +48,6 @@ This document records the results of benchmarking the Doctor Dev repository heal
 
 ## Limitations & Future Extensions
 
-1. **Additional languages**: Go, Java, Kotlin, and Rust have adapters since 1.2, based on patterns rather than a full parser. C#, Ruby, and PHP do not yet.
+1. **Additional languages**: Go, Java, Kotlin, and Rust have adapters since 1.2, PHP and Ruby since 1.3, based on patterns rather than a full parser. C# and C++ do not yet.
 2. **Actual Coverage Parsers**: Real LCOV and `coverage-summary.json` parsers are now active.
 3. **Advanced Framework Mapping**: Framework-specific routing models can be registered per framework.

@@ -11,7 +11,7 @@ import type {
   SymbolImportance,
 } from '../types';
 import type { Reach } from './importGraph';
-import { indexRouteTests } from './routeTests';
+import { indexRouteTests, type RouteTestIndex } from './routeTests';
 import { isAuthRelated, isAuthRoute, isPaymentRelated, maxImportance } from './importance';
 
 // ─── Test Mapping ─────────────────────────────────────────────────────────────
@@ -167,6 +167,8 @@ export interface GapInput {
   testProfile: TestProfile;
   /** Contents of test files, keyed by repo-relative path. */
   testContents: Map<string, string>;
+  /** Built from testContents when left out */
+  routeTests?: RouteTestIndex;
 }
 
 /**
@@ -251,7 +253,7 @@ export function findTestingGaps(input: GapInput): TestGap[] {
   }
 
   // ── 3. API routes no test references ─────────────────────────────────────────
-  const routeTests = indexRouteTests(input.testContents);
+  const routeTests = input.routeTests ?? indexRouteTests(input.testContents);
   const importedByTest = new Set(input.mappings.filter((m) => m.coverageStatus === 'DIRECTLY_TESTED').map((m) => m.sourceFile));
   for (const route of input.routes) {
     if (route.sourceType !== 'production') continue;

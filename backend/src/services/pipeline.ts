@@ -4,11 +4,14 @@ import { readFileSafe } from '../utils/security';
 import { analyzeRepository } from '../analyzers/repositoryAnalyzer';
 import { analyzeCode, getSourceType } from '../analyzers/codeAnalyzer';
 import { buildImportGraph, createResolver, linkConftests, reachFromTests } from '../analyzers/importGraph';
+import { djangoRoutes } from '../analyzers/djangoRoutes';
 import { resolveRouteMounts } from '../analyzers/routeMounts';
+import { indexRouteTests } from '../analyzers/routeTests';
 import { analyzeTests } from '../analyzers/configAnalyzer';
 import { buildTestMappings, findTestingGaps, generateTestsForGaps } from '../analyzers/testPilot';
 import { runConfigDoctor } from '../analyzers/configDoctor';
-import { analyzeDependencies } from '../analyzers/dependencyAnalyzer';
+import { analyzeDependencies, type DependencyAnalysis } from '../analyzers/dependencyAnalyzer';
+import { analyzePythonDependencies } from '../analyzers/pythonDependencies';
 import { analyzeLockfiles } from '../analyzers/lockfileAnalyzer';
 import { analyzeWorkflows } from '../analyzers/workflowSecurity';
 import { findHotspots, readGitHistory, riskyHotspots } from '../analyzers/gitHistory';
@@ -65,6 +68,17 @@ function emptyTestProfile(): TestProfile {
   };
 }
 
+/** One dependency report for a repository that has both a package.json and a pyproject.toml. */
+function mergeDependencies(a: DependencyAnalysis | null, b: DependencyAnalysis | null): DependencyAnalysis | null {
+  if (!a || !b) return a ?? b;
+  const [x, y] = [a.report, b.report];
+  return {
+    report: { manifests: [...x.manifests, ...y.manifests], declared: x.declared + y.declared, unlisted: [...x.unlisted, ...y.unlisted],
+      devOnlyInProduction: [...x.devOnlyInProduction, ...y.devOnlyInProduction], unused: [...x.unused, ...y.unused], lockfiles: [...x.lockfiles, ...y.lockfiles] },
+    issues: [...a.issues, ...b.issues],
+  };
+}
+
 const SEVERITY_ORDER: Record<IssueSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 const RAISE: Record<TestGap['severity'], TestGap['severity']> = { low: 'medium', medium: 'high', high: 'high', critical: 'critical' };
 
@@ -105,12 +119,14 @@ async function runStages(repoPath: string, opts: PipelineOptions): Promise<Analy
   status('scanning');
   const repositoryProfile = await analyzeRepository(repoPath);
   filter.filterProfile(repositoryProfile);
-  const productionFiles = repositoryProfile.sourceFiles.filter((f) => getSourceType(f) === 'production');
   const contents = new Map<string, string>();
   const read = (rel: string): string | null => {
     if (!contents.has(rel)) contents.set(rel, readFileSafe(path.join(repoPath, rel), MAX_GRAPH_FILE_BYTES) ?? '');
     return contents.get(rel) || null;
   };
+  // An empty __init__.py only marks a folder as a package
+  const productionFiles = repositoryProfile.sourceFiles.filter((f) => getSourceType(f) === 'production'
+    && !(f.endsWith('__init__.py') && !/^[ \t]*[^\s#]/m.test(read(f) ?? '')));
   // History is read in parallel with code analysis; it only needs git.
   const historyPromise = stage('Git history', () => readGitHistory(repoPath), null);
 
@@ -132,7 +148,8 @@ async function runStages(repoPath: string, opts: PipelineOptions): Promise<Analy
   const testSide = [...repositoryProfile.testFiles, ...(repositoryProfile.helperFiles ?? []), ...(repositoryProfile.fixtureFiles ?? [])];
   const graphFiles = [...new Set([...testSide, ...repositoryProfile.sourceFiles])].slice(0, MAX_GRAPH_FILES);
   const resolver = await stage('Import resolution', () => createResolver(repoPath, new Set(graphFiles)), { resolve: () => null });
-  const routes = await stage('Route mounts', () => resolveRouteMounts(parsed.routes, repositoryProfile.sourceFiles, read, resolver), parsed.routes);
+  const mounted = await stage('Route mounts', () => resolveRouteMounts(parsed.routes, repositoryProfile.sourceFiles, read, resolver), parsed.routes);
+  const routes = [...mounted, ...await stage('Django routes', () => djangoRoutes(repositoryProfile.sourceFiles, read, resolver), [] as RouteInfo[])];
 
   // ── 3. Test evidence ──────────────────────────────────────────────────────
   status('analyzing_tests');
@@ -152,19 +169,25 @@ async function runStages(repoPath: string, opts: PipelineOptions): Promise<Analy
       for (const [from, targets] of links?.edges ?? []) graph.set(from, new Set([...(graph.get(from) ?? []), ...targets]));
       links?.selfTested.forEach((f) => selfTested.add(f));
     }
+    const testContents = new Map<string, string>();
+    for (const t of repositoryProfile.testFiles) testContents.set(t, read(t) ?? '');
+    // A test that requests a URL runs the controller behind it, without ever naming the class
+    const routeTests = indexRouteTests(testContents);
+    for (const route of routes) {
+      if (!route.handlerFile) continue;
+      for (const test of routeTests.filesFor(route)) graph.set(test, (graph.get(test) ?? new Set()).add(route.handlerFile).add(route.filePath));
+    }
     importGraph = graph;
     const productionSet = new Set(productionFiles);
     const reach = reachFromTests(graph, [...repositoryProfile.testFiles, ...selfTested], (f) => productionSet.has(f));
     for (const file of selfTested) reach.set(file, { depth: 1, tests: new Set([file]) });
     testProfile.coveredFiles = new Set(reach.keys());
 
-    const testContents = new Map<string, string>();
-    for (const t of repositoryProfile.testFiles) testContents.set(t, read(t) ?? '');
     const testCorpus = [...testContents.values()].join('\n').toLowerCase();
     const importsTraceable = repositoryProfile.testFiles.some((t) => (graph.get(t)?.size ?? 0) > 0);
 
     const mappings = buildTestMappings({ sourceFiles: productionFiles, testFiles: repositoryProfile.testFiles, reach, testCorpus, importsTraceable });
-    const gaps = findTestingGaps({ symbols, routes, mappings, testProfile, testContents });
+    const gaps = findTestingGaps({ symbols, routes, mappings, testProfile, testContents, routeTests });
     return { testMappings: mappings, testGaps: gaps };
   }, { testMappings: [] as TestMapping[], testGaps: [] as TestGap[] });
 
@@ -203,7 +226,9 @@ async function runStages(repoPath: string, opts: PipelineOptions): Promise<Analy
     issues: [], envVars: [], portMentions: [], dockerfiles: [], ciFiles: [], hasEnvExample: false, hasDotenv: false,
     summary: 'Configuration analysis did not complete.',
   });
-  const dependencies = await stage('Dependency analysis', () => analyzeDependencies(repoPath, repositoryProfile, read), null);
+  const jsDependencies = await stage('Dependency analysis', () => analyzeDependencies(repoPath, repositoryProfile, read), null);
+  const pythonDependencies = await stage('Python dependency analysis', () => analyzePythonDependencies(repoPath, repositoryProfile, read), null);
+  const dependencies = mergeDependencies(jsDependencies, pythonDependencies);
   const lockfiles = await stage('Lockfile analysis', () => analyzeLockfiles(repoPath), null);
   const hasDependencies = Object.keys(repositoryProfile.dependencies).length + Object.keys(repositoryProfile.devDependencies).length > 0
     || repositoryProfile.primaryEcosystem !== 'node';
@@ -230,7 +255,7 @@ async function runStages(repoPath: string, opts: PipelineOptions): Promise<Analy
     ? 'No configuration, dependency, or security issues detected.'
     : `Found ${configHealth.issues.length} issue(s): ${critical} critical, ${high} high.`;
   const dependencyReport: DependencyReport | undefined = dependencies
-    ? { ...dependencies.report, lockfiles: lockfiles?.lockfiles ?? [] }
+    ? { ...dependencies.report, lockfiles: [...(lockfiles?.lockfiles ?? []), ...dependencies.report.lockfiles] }
     : undefined;
   const workflowReport: WorkflowReport | undefined = workflows?.report;
 

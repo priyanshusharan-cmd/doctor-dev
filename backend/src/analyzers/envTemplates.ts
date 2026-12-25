@@ -2,6 +2,7 @@ import path from 'node:path';
 import execa from 'execa';
 import { repoGlob } from '../utils/repoFiles';
 import { fileExists, isSecretName, readFileSafe } from '../utils/security';
+import { nativeManifestText } from './ecosystem';
 import { issue } from './issue';
 import type { ConfigIssue, EnvVarInfo, RepositoryProfile } from '../types';
 
@@ -13,11 +14,15 @@ const IGNORE = ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/build/**',
 /** Read by a framework or library by convention, never by name in application code. */
 const CONVENTIONAL_RE = /^(?:NODE_ENV|PORT|HOST|TZ|DEBUG|LOG_LEVEL|NEXTAUTH_\w+|AUTH_\w+|NEXT_\w+|VITE_\w+|NUXT_\w+|REACT_APP_\w+|SENTRY_\w+|AWS_\w+|OTEL_\w+|POSTGRES_\w+|MYSQL_\w+|MONGO_\w+|REDIS_\w+|PG\w+|DJANGO_\w+|FLASK_\w+|RAILS_\w+|COMPOSE_\w+|DOCKER_\w+|GOOGLE_\w+|OPENAI_\w+|ANTHROPIC_\w+|DATABASE_URL|DIRECT_URL)$/;
 
+/** Read by Laravel's own configuration files, which an application only publishes to change them. */
+const LARAVEL_RE = /^(?:APP|BCRYPT|BROADCAST|CACHE|DB|FILESYSTEM|HASH|LOG|MAIL|MEMCACHED|MEILISEARCH|QUEUE|SCOUT|SESSION|PUSHER|REVERB|ABLY)_\w+$|^PHP_CLI_SERVER_WORKERS$/;
+
 const flatten = (text: string): string => text.toLowerCase().replace(/[_.-]/g, '');
 
 /** Variables in a template that nothing in the repository mentions. */
-async function staleVariables(repoPath: string, envVars: EnvVarInfo[]): Promise<ConfigIssue[]> {
-  const candidates = envVars.filter((v) => v.definedIn.length > 0 && v.usedIn.length === 0 && !CONVENTIONAL_RE.test(v.name));
+async function staleVariables(repoPath: string, profile: RepositoryProfile, envVars: EnvVarInfo[]): Promise<ConfigIssue[]> {
+  const byFramework = (name: string): boolean => profile.framework === 'Laravel' && LARAVEL_RE.test(name);
+  const candidates = envVars.filter((v) => v.definedIn.length > 0 && v.usedIn.length === 0 && !CONVENTIONAL_RE.test(v.name) && !byFramework(v.name));
   if (candidates.length === 0) return [];
   const left = new Map(candidates.map((v) => [v.name, v]));
   const files = await repoGlob(TEXT_GLOBS, { cwd: repoPath, dot: true, deep: 10, ignore: IGNORE });
@@ -40,11 +45,21 @@ async function staleVariables(repoPath: string, envVars: EnvVarInfo[]): Promise<
   ));
 }
 
+/** Whether anything here loads a .env file. Variables set by a server or a secrets manager never touch one. */
+function loadsDotenv(repoPath: string, profile: RepositoryProfile): boolean {
+  const packages = Object.keys({ ...profile.dependencies, ...profile.devDependencies });
+  if (packages.some((d) => /^(?:dotenv(?:-.*)?|@?dotenvx.*|env-cmd|next|nuxt|vite|astro|react-scripts|@nestjs\/config|@sveltejs\/kit)$/.test(d))) return true;
+  if (Object.values(profile.scripts).some((s) => /--env-file|\.env\b/.test(s))) return true;
+  if (/dotenv|environs?\b|decouple|pydantic-settings|laravel\/framework|symfony\/dotenv/.test(nativeManifestText(repoPath, profile.primaryEcosystem))) return true;
+  return ['docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml'].some((f) => /env_file|\.env\b/.test(readFileSafe(path.join(repoPath, f)) ?? ''));
+}
+
 /** Whether git would pick up a `.env` created next to a template. */
 async function unprotectedEnv(repoPath: string, profile: RepositoryProfile, envVars: EnvVarInfo[]): Promise<ConfigIssue[]> {
   const secrets = envVars.filter((v) => v.isSecret && (v.usedIn.length > 0 || v.definedIn.length > 0));
   if (!profile.isGitRepo || secrets.length === 0) return [];
   const folders = [...new Set(envVars.flatMap((v) => v.definedIn).map((f) => path.posix.dirname(f)))];
+  if (folders.length === 0 && !loadsDotenv(repoPath, profile)) return [];
   const targets = (folders.length > 0 ? folders : ['.']).map((d) => (d === '.' ? '.env' : `${d}/.env`)).filter((f) => !/(^|\/)(?:tests?|fixtures?|examples?|demo[\w-]*)\//.test(f));
   const open: string[] = [];
   for (const target of targets.slice(0, 10)) {
@@ -68,6 +83,6 @@ async function unprotectedEnv(repoPath: string, profile: RepositoryProfile, envV
 
 /** Checks on environment templates and the files made from them. */
 export async function analyzeEnvTemplates(repoPath: string, profile: RepositoryProfile, envVars: EnvVarInfo[]): Promise<ConfigIssue[]> {
-  const [stale, open] = await Promise.all([staleVariables(repoPath, envVars), unprotectedEnv(repoPath, profile, envVars)]);
+  const [stale, open] = await Promise.all([staleVariables(repoPath, profile, envVars), unprotectedEnv(repoPath, profile, envVars)]);
   return [...open, ...stale];
 }

@@ -42,7 +42,7 @@ export function parseTestCounts(output: string): { passed: number; failed: numbe
   }
 
   // Jest "Tests:  1 failed, 5 passed, 6 total" / Vitest " Tests  1 failed | 5 passed (6)"
-  const testsLine = output.match(/^\s*Tests:?\s+(.*\d.*)$/m)?.[1];
+  const testsLine = output.match(/^[ \t]*Tests:?\s+(.*\d.*)$/m)?.[1];
   const summary = testsLine ?? output;
   return {
     passed: countIn(summary, /pass(?:ed|ing)?/),

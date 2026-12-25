@@ -57,8 +57,8 @@ const lineOf = (text: string, index: number): number => text.slice(0, index).spl
 
 /** Base images of a Dockerfile's final stage and the stages it builds on, with ARG defaults filled in. */
 function dockerRuntimes(file: string, text: string): Declared[] {
-  const args = new Map([...text.matchAll(/^\s*ARG\s+(\w+)\s*=\s*["']?([^\s"']+)/gim)].map((m) => [m[1], m[2]]));
-  return [...text.matchAll(/^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)/gim)].flatMap((m): Declared[] => {
+  const args = new Map([...text.matchAll(/^[ \t]*ARG\s+(\w+)\s*=\s*["']?([^\s"']+)/gim)].map((m) => [m[1], m[2]]));
+  return [...text.matchAll(/^[ \t]*FROM\s+(?:--platform=\S+\s+)?(\S+)/gim)].flatMap((m): Declared[] => {
     const image = m[1].replace(/\$\{?(\w+)(?::-([^}]*))?\}?/g, (_all, name: string, fallback?: string) => args.get(name) ?? fallback ?? '');
     const hit = image.match(/(?:^|\/)(node|python):v?(\d+(?:\.\d+)?)/);
     return hit ? [{ runtime: hit[1] as Runtime, version: hit[2], file, line: lineOf(text, m.index ?? 0) + (m[0].startsWith('\n') ? 1 : 0), where: `FROM ${image}` }] : [];
@@ -74,7 +74,7 @@ export async function analyzeRuntimeVersions(repoPath: string, now = new Date())
   const pkg = parseJsonSafe<{ engines?: { node?: unknown } }>(read('package.json'));
   const required: Partial<Record<Runtime, { range: string; source: string }>> = {};
   if (typeof pkg?.engines?.node === 'string') required.node = { range: pkg.engines.node, source: 'package.json engines' };
-  const requiresPython = read('pyproject.toml').match(/^\s*requires-python\s*=\s*["']([^"']+)["']/m)?.[1];
+  const requiresPython = read('pyproject.toml').match(/^[ \t]*requires-python\s*=\s*["']([^"']+)["']/m)?.[1];
   if (requiresPython) required.python = { range: requiresPython, source: 'pyproject.toml requires-python' };
 
   const pinned: Declared[] = [];

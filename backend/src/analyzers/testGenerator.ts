@@ -126,6 +126,32 @@ function rustTest(targetFile: string, gaps: TestGap[]): { filePath: string; cont
   return { filePath: targetFile, content: `// Append to ${targetFile}: Rust unit tests live next to the code they test.\n#[cfg(test)]\nmod tests {\n    #[allow(unused_imports)]\n    use super::*;\n\n${cases.join('\n\n')}\n}\n` };
 }
 
+/** A single-quoted PHP string: only the backslash and the quote are special in one. */
+const phpString = (text: string): string => `'${text.replace(/[\\']/g, '\\$&')}'`;
+const phpNamespace = (parts: string[]): string => parts.map(pascal).filter(Boolean).join('\\');
+
+function phpTest(targetFile: string, gaps: TestGap[], framework: TestFramework): { filePath: string; content: string } {
+  const name = path.posix.basename(stripExtension(targetFile));
+  const folders = path.posix.dirname(targetFile).split('/').filter((d) => !/^(?:src|app|\.)$/.test(d));
+  const filePath = path.posix.join('tests/Unit', ...folders, `${name}Test.php`);
+  const cases = [...new Set(gaps.flatMap((g) => g.recommendedTests))];
+  if (framework === 'pest') return { filePath, content: `<?php\n\n${cases.map((t) => `test(${phpString(t)})->todo();`).join('\n')}\n` };
+  const methods = cases.map((t) => `    public function test_${snake(t)}(): void\n    {\n        $this->markTestIncomplete(${phpString(`TODO: ${t}`)});\n    }`);
+  return { filePath, content: `<?php\n\nnamespace ${phpNamespace(['Tests', 'Unit', ...folders])};\n\nuse PHPUnit\\Framework\\TestCase;\n\nclass ${name}Test extends TestCase\n{\n${methods.join('\n\n')}\n}\n` };
+}
+
+function rubyTest(targetFile: string, gaps: TestGap[], framework: TestFramework): { filePath: string; content: string } {
+  const inside = stripExtension(targetFile).replace(/^(?:app|lib)\//, '');
+  const subject = importableName(gaps[0].symbolName?.replace(/::/g, '_')) ? gaps[0].symbolName!.split('.')[0] : pascal(path.posix.basename(inside));
+  const cases = [...new Set(gaps.flatMap((g) => g.recommendedTests))];
+  if (framework === 'minitest') {
+    const tests = cases.map((t) => `  test ${JSON.stringify(t)} do\n    skip "TODO"\n  end`);
+    return { filePath: `test/${inside}_test.rb`, content: `require "test_helper"\n\nclass ${subject}Test < ActiveSupport::TestCase\n${tests.join('\n\n')}\nend\n` };
+  }
+  // RSpec reports an example without a block as pending
+  return { filePath: `spec/${inside}_spec.rb`, content: `require "spec_helper"\n\nRSpec.describe ${subject} do\n${cases.map((t) => `  it ${JSON.stringify(t)}`).join('\n')}\nend\n` };
+}
+
 /**
  * Generate one test skeleton file per target source file, covering every gap in it.
  * Never writes to disk and never overwrites existing tests.
@@ -142,6 +168,8 @@ export function generateTestsForGaps(gaps: TestGap[], framework: TestFramework, 
       : ext === '.go' ? { ...goTest(targetFile, fileGaps), framework: 'go-test' }
       : ext === '.java' ? { ...javaTest(targetFile, fileGaps), framework: 'junit' }
       : ext === '.rs' ? { ...rustTest(targetFile, fileGaps), framework: 'cargo-test' }
+      : ext === '.php' ? { ...phpTest(targetFile, fileGaps, framework), framework: framework === 'pest' ? 'pest' : 'phpunit' }
+      : ext === '.rb' ? { ...rubyTest(targetFile, fileGaps, framework), framework: framework === 'minitest' ? 'minitest' : 'rspec' }
       : /^\.[mc]?[jt]sx?$/.test(ext) ? { ...jsTest(targetFile, fileGaps, jsFramework, testFiles), framework: jsFramework }
       : null;
     if (!made) continue; // no template for this language

@@ -30,14 +30,17 @@ export function redactValue(_value: string): string {
   return 'REDACTED';
 }
 
-function isPathInside(child: string, parent: string): boolean {
-  const c = path.normalize(child);
-  let p = path.normalize(parent);
-  if (c === p) return true;
-  if (!p.endsWith(path.sep)) {
-    p += path.sep;
+/**
+ * The path, when it is one of the allowed roots or lies inside one. Throws otherwise. Both
+ * sides must already be resolved: no `..`, no symbolic links.
+ */
+function requireInsideRoot(realPath: string, roots: string[]): string {
+  for (const root of roots) {
+    if (realPath === root) return root;
+    // With the separator, /srv/app does not let /srv/app-secrets in
+    if (realPath.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`)) return realPath;
   }
-  return c.startsWith(p);
+  throw new Error('Repository path is outside the allowed analysis roots');
 }
 
 /**
@@ -96,18 +99,15 @@ export function resolveRepoPath(inputPath: string): string {
     }
   });
 
-  const isInside = allowedRoots.some(root => isPathInside(realPath, root));
-  if (!isInside) {
-    throw new Error('Repository path is outside the allowed analysis roots');
-  }
+  const allowed = requireInsideRoot(realPath, allowedRoots);
 
   // GitHub clones are owned by their own analysis job. Letting a second request point
   // at one would allow running an untrusted repository's test scripts on this server.
-  if (isManagedClonePath(realPath)) {
+  if (isManagedClonePath(allowed)) {
     throw new Error('Repository path refers to a temporary clone managed by Doctor Dev');
   }
 
-  return realPath;
+  return allowed;
 }
 
 /** Prefix shared by every temporary directory that Doctor Dev clones into. */

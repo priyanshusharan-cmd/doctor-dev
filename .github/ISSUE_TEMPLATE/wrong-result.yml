@@ -1,0 +1,30 @@
+name: Wrong result
+description: A finding that is not true, or a problem Doctor Dev missed
+labels: [accuracy]
+body:
+  - type: textarea
+    id: finding
+    attributes:
+      label: What did Doctor Dev report?
+      description: Paste the finding with its evidence. Leave out anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: truth
+    attributes:
+      label: Why is it wrong?
+      description: Show the code or configuration that proves it. A few lines are enough.
+    validations:
+      required: true
+  - type: input
+    id: repository
+    attributes:
+      label: Repository
+      description: A link, if it is public. Otherwise the language and framework.
+  - type: input
+    id: version
+    attributes:
+      label: Doctor Dev version
+      placeholder: 1.3.0
+    validations:
+      required: true

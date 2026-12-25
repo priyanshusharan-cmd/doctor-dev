@@ -29,7 +29,7 @@ export async function startAnalysis(
   const analysis = createAnalysis(localPath ?? rawPath.trim());
   const id = analysis.id;
 
-  runInBackground(id, localPath ?? rawPath, isGitHub, opts).catch((err: unknown) => {
+  runInBackground(id, localPath === null ? { github: rawPath } : { folder: localPath }, opts).catch((err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
     process.stderr.write(`${JSON.stringify({ service: 'doctor-dev', event: 'analysis_failed', analysisId: id, error: msg })}\n`);
     setError(id, msg);
@@ -44,24 +44,29 @@ export interface AnalysisOptions {
   checkVulnerabilities?: boolean;
 }
 
+/** What to analyze: a folder that passed resolveRepoPath, or a GitHub reference still to be cloned. */
+type Source = { folder: string } | { github: string };
+
 async function runInBackground(
   id: string,
-  rawPath: string,
-  isGitHub: boolean,
+  source: Source,
   opts: AnalysisOptions,
 ): Promise<void> {
   let clonedTmpDir: string | null = null;
   try {
-    if (isGitHub) {
+    let folder: string;
+    if ('github' in source) {
       setStatus(id, 'scanning', 'Cloning GitHub repository…');
-      clonedTmpDir = await cloneGitHubRepo(rawPath);
+      folder = clonedTmpDir = await cloneGitHubRepo(source.github);
+    } else {
+      folder = source.folder;
     }
-    const result = await runAnalysisPipeline(clonedTmpDir ?? rawPath, {
+    const result = await runAnalysisPipeline(folder, {
       analysisId: id,
       runTests: opts.runTests,
       generateTests: opts.generateTests,
       checkVulnerabilities: opts.checkVulnerabilities,
-      isRemote: isGitHub,
+      isRemote: 'github' in source,
       onStatus: (status, label) => setStatus(id, status, label),
       onWarning: (stage, error) => {
         process.stderr.write(`${JSON.stringify({ service: 'doctor-dev', event: 'stage_failed', analysisId: id, stage, error })}\n`);

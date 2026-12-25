@@ -29,21 +29,21 @@ export default function DependencyPanel({ report }: { report: DependencyReport }
       <div className="nb-band bg-info">
         <Package className="w-4 h-4" strokeWidth={2.5} />
         <h3 className="font-extrabold text-ink">Dependencies</h3>
-        <span className="ml-auto text-xs font-bold text-ink tabular">{report.declared} declared · {report.manifests.length} package.json</span>
+        <span className="ml-auto text-xs font-bold text-ink tabular">{report.declared} declared · {report.manifests.length === 1 ? report.manifests[0] : `${report.manifests.length} manifests`}</span>
       </div>
 
       <div className="p-4 space-y-4 flex-1">
         {report.manifests.length === 0 ? (
-          <p className="text-sm text-ink">No package.json found. Dependency checks cover JavaScript and TypeScript projects.</p>
+          <p className="text-sm text-ink">No package.json, pyproject.toml, or requirements file found. Dependency checks cover JavaScript, TypeScript, and Python.</p>
         ) : clean ? (
-          <p className="flex items-center gap-2 text-sm font-bold text-ink"><CheckCircle2 className="w-5 h-5 text-ink fill-ok" strokeWidth={2.5} />Every import is declared in the package.json that ships it.</p>
+          <p className="flex items-center gap-2 text-sm font-bold text-ink"><CheckCircle2 className="w-5 h-5 text-ink fill-ok" strokeWidth={2.5} />Every import is declared by the project that ships it.</p>
         ) : (
           <>
             <Group title="Imported but not declared" fill="bg-crit/40"
-              hint="Resolve only because another package installs them; break on a clean or pnpm install."
+              hint="Resolve only because another package installs them; can break on a clean install."
               items={report.unlisted.map((p) => ({ name: p.name, detail: files(p) }))} />
-            <Group title="devDependencies used by runtime code" fill="bg-high/50"
-              hint="Missing after a production install (npm ci --omit=dev)."
+            <Group title="Development dependencies used by runtime code" fill="bg-high/50"
+              hint="Missing after a production install (npm ci --omit=dev, uv sync --no-dev)."
               items={report.devOnlyInProduction.map((p) => ({ name: p.name, detail: files(p) }))} />
             <Group title="Possibly unused" fill="bg-card"
               hint="Nothing imports or references them. Confirm first: plugins and drivers load by name."

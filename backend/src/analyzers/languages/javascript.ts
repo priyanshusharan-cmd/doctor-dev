@@ -7,7 +7,7 @@ export const JavaScriptAdapter: LanguageAdapter = {
   language: 'javascript/typescript',
   
   canAnalyze(_repoPath: string, sourceFiles: string[]): boolean {
-    return sourceFiles.some((f) => /\.(js|jsx|ts|tsx)$/.test(f));
+    return sourceFiles.some((f) => /\.[mc]?[jt]sx?$/.test(f));
   },
   
   analyzeCode(repoPath: string, sourceFiles: string[]): ParseResult {

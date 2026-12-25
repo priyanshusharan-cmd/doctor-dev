@@ -51,8 +51,8 @@ export function blankCode(text: string): string {
 }
 
 /** Index just past the `}` matching the `{` at `open`. */
-export function blockEnd(code: string, open: number): number {
-  const limit = Math.min(code.length, open + MAX_BODY);
+export function blockEnd(code: string, open: number, maxLength = MAX_BODY): number {
+  const limit = Math.min(code.length, open + maxLength);
   let depth = 0;
   for (let i = open; i < limit; i++) {
     if (code[i] === '{') depth++;
@@ -119,4 +119,46 @@ export function link(edges: Map<string, Set<string>>, from: string, to: string |
   if (!to || to === from) return;
   const targets = edges.get(from);
   if (targets) targets.add(to); else edges.set(from, new Set([to]));
+}
+
+/**
+ * `blankCode` for PHP, Ruby, and Python: strings in either quote style, `#` comments, and
+ * heredocs. A quote that never closes blanks its own line only, so an apostrophe in a regular
+ * expression cannot swallow the rest of the file.
+ */
+export function blankScript(text: string, options: { slashComments?: boolean } = {}): string {
+  const out = text.split('');
+  const blank = (from: number, to: number): void => { for (let k = from; k < to && k < out.length; k++) if (out[k] !== '\n') out[k] = ' '; };
+  const lineEnd = (i: number): number => { const end = text.indexOf('\n', i); return end < 0 ? text.length : end; };
+  /** Heredoc names already searched for to the end of the file without finding a close */
+  const unclosed = new Set<string>();
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if ((ch === '#' && text[i + 1] !== '[') || (options.slashComments && ch === '/' && text[i + 1] === '/')) {
+      const end = lineEnd(i);
+      blank(i, end);
+      i = end;
+    } else if (options.slashComments && ch === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      blank(i, end < 0 ? text.length : end + 2);
+      i = end < 0 ? text.length : end + 2;
+    } else if (ch === '<' && text[i + 1] === '<') {
+      const open = /^<<(?:<|[~-])\s?['"]?([A-Za-z_]\w*)['"]?/.exec(text.slice(i, i + 80));
+      const close = open && !unclosed.has(open[1]) && new RegExp(`^[ \\t]*${open[1]}\\b`, 'm').exec(text.slice(lineEnd(i)));
+      if (open && close) { blank(lineEnd(i), lineEnd(i) + close.index); i = lineEnd(i) + close.index + close[0].length; } else { if (open) unclosed.add(open[1]); i += 2; }
+    } else if (ch === '"' || ch === "'" || ch === '`') {
+      const triple = text.startsWith(ch.repeat(3), i) ? ch.repeat(3) : '';
+      let j = i + (triple.length || 1);
+      if (triple) { const end = text.indexOf(triple, j); j = end < 0 ? text.length : end; } else while (j < text.length && text[j] !== ch) j += text[j] === '\\' ? 2 : 1;
+      // Far more likely a stray apostrophe than a string of many lines
+      const stray = !triple && (j >= text.length || text.slice(i, j).split('\n').length > 40);
+      if (stray) { i++; continue; }
+      blank(i + (triple.length || 1), j);
+      i = j + (triple.length || 1);
+    } else {
+      i++;
+    }
+  }
+  return out.join('');
 }

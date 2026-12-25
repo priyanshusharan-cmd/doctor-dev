@@ -136,6 +136,23 @@ describe('main', () => {
     expect(readFileSync(path.join(out, 'output.txt'), 'utf8')).toMatch(/^score=\d+\ngrade=[A-F]\n$/);
   });
 
+  it('keeps stdout machine-readable inside Actions, and still annotates', async () => {
+    const repo = fixtureRepo(DEMO_FILES, 'dd-cli-');
+    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const text = (spy: typeof stdout): string => spy.mock.calls.map((c) => String(c[0])).join('');
+    for (const format of ['json', 'sarif']) {
+      stdout.mockClear();
+      stderr.mockClear();
+      expect(await main([repo, '--quiet', '--format', format], { GITHUB_ACTIONS: 'true' })).toBe(0);
+      expect(() => JSON.parse(text(stdout)) as unknown).not.toThrow();
+      expect(text(stderr)).toMatch(/^::(?:error|warning|notice) /m);
+    }
+    stdout.mockClear();
+    expect(await main([repo, '--quiet'], { GITHUB_ACTIONS: 'true' })).toBe(0);
+    expect(text(stdout)).toMatch(/^::(?:error|warning|notice) /m);
+  });
+
   it('compares with a baseline and gates on new findings only', async () => {
     const repo = fixtureRepo(DEMO_FILES, 'dd-cli-');
     const out = fixtureRepo({}, 'dd-cli-base-');

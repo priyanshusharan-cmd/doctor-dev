@@ -16,6 +16,13 @@ describe('hostile files', () => {
     ['unclosed Go declarations', { 'a.go': `${fill('type (\n')}${fill('func a(\n')}` }],
     ['unclosed Java signatures', { 'A.java': fill('a b(') }],
     ['a Rust impl without a body', { 'src/a.rs': `impl ${fill('a ')}` }],
+    ['blank lines in every language', { 'a.php': `<?php${fill('\n')}`, 'b.rb': fill('\n'), 'c.py': fill('\n'), 'D.java': fill('\n'), 'e.go': fill('\n'), 'composer.json': '{}' }],
+    ['heredocs that never close', { 'a.php': `<?php\n${fill('<<<A\n')}`, 'b.rb': fill('<<~A\n') }],
+    ['Python signatures and decorators that never close', { 'a.py': fill('def a(\n'), 'b.py': fill('@a.get("/x"\n') }],
+    ['Django URLs that never close', { 'urls.py': `urlpatterns = [\n${fill('path("a", include(')}` }],
+    ['Laravel routes and groups that never close', { 'routes/web.php': `<?php\n${fill('Route::prefix("a")->group(function(){ Route::get(', 60_000)}` }],
+    ['Rails routes that never close', { 'config/routes.rb': `Rails.application.routes.draw do\n${fill('resources :a, only: [\n')}`, 'app/a.rb': `x = ${fill('A::')}` }],
+    ['links that never close', { 'AGENTS.md': fill('](src/'), 'src/a.ts': '' }],
     ['a pipe that never comes', { '.github/workflows/a.yml': `on: push\njobs:\n  a:\n    steps:\n      - run: ${fill('curl a ')}` }],
   ] as Array<[string, Record<string, string>]>)('finishes quickly on %s', async (_name, files) => {
     // Processor time, not the clock: a busy machine must not look like a slow pattern

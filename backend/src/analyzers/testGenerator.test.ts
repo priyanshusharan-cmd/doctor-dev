@@ -34,6 +34,14 @@ describe('generated tests', () => {
     expect(test.content).toContain("import { total } from '../../src/orders/total';");
   });
 
+  it('escapes quotes and backslashes in PHP strings', () => {
+    const tricky = gap({ filePath: 'app/Billing.php', symbolName: 'Billing.pay', recommendedTests: ["should not trust App\\User's input\\"] });
+    const [pest] = generateTestsForGaps([tricky], 'pest');
+    expect(pest.content).toContain("test('should not trust App\\\\User\\'s input\\\\')->todo();");
+    const [unit] = generateTestsForGaps([tricky], 'phpunit');
+    expect(unit.content).toContain("markTestIncomplete('TODO: should not trust App\\\\User\\'s input\\\\');");
+  });
+
   it('writes idiomatic skeletons for Go, Java, and Rust, and nothing for unknown languages', () => {
     const [go] = generateTestsForGaps([gap({ filePath: 'internal/cart/total.go', symbolName: 'Total' })], 'go-test');
     expect(go).toMatchObject({ filePath: 'internal/cart/total_test.go', framework: 'go-test' });
@@ -43,6 +51,6 @@ describe('generated tests', () => {
     expect(java.filePath).toBe('src/test/java/shop/CartTest.java');
     expect(java.content).toContain('void shouldReturnTheTotal()');
     expect(generateTestsForGaps([gap({ filePath: 'src/lib.rs' })], 'cargo-test')[0].content).toContain('#[ignore = "TODO: should return the total"]');
-    expect(generateTestsForGaps([gap({ filePath: 'lib/cart.rb' })], 'rspec')).toEqual([]);
+    expect(generateTestsForGaps([gap({ filePath: 'lib/cart.ex' })], 'unknown')).toEqual([]);
   });
 });
