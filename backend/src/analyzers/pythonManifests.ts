@@ -92,7 +92,7 @@ function readSetupPy(text: string, m: PythonManifest): void {
 }
 
 function readSetupCfg(text: string, m: PythonManifest): void {
-  const section = (name: string): string => text.match(new RegExp(`^\\[${name.replace(/[.]/g, '\\.')}\\]\\n([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm'))?.[1] ?? '';
+  const section = (name: string): string => text.match(new RegExp(`^\\[${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]\\n([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm'))?.[1] ?? '';
   const values = (body: string, key: string): string[] => (body.match(new RegExp(`^${key}\\s*=\\s*([^\\n]*(?:\\n[ \\t]+[^\\n]*)*)`, 'm'))?.[1] ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
   for (const r of values(section('options'), 'install_requires')) { const n = requirementName(r); if (n) m.runtime.add(n); }
   for (const line of section('options.extras_require').split('\n')) { const n = requirementName(line.replace(/^[\w-]+\s*=\s*/, '')); if (n) m.extras.add(n); }

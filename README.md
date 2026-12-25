@@ -862,7 +862,7 @@ Completed responses include the profile, symbols, routes, tests, mappings, gaps,
 
 ## 🧪 Quality and validation
 
-**250 automated checks** run on `npm test`:
+**257 automated checks** run on `npm test`:
 
 - **API tests** (vitest) — SPA serving, JSON errors, malformed bodies, dotfile protection, same-origin API.
 - **Engine tests** (vitest) — import extraction and resolution, word-level importance rules, score calibration (clean → A, untested → F, diminishing config penalties), full-pipeline grading, CI and env-var context, secret scanning without echoing values, docstring routes.

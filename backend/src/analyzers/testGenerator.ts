@@ -126,6 +126,8 @@ function rustTest(targetFile: string, gaps: TestGap[]): { filePath: string; cont
   return { filePath: targetFile, content: `// Append to ${targetFile}: Rust unit tests live next to the code they test.\n#[cfg(test)]\nmod tests {\n    #[allow(unused_imports)]\n    use super::*;\n\n${cases.join('\n\n')}\n}\n` };
 }
 
+/** A single-quoted PHP string: only the backslash and the quote are special in one. */
+const phpString = (text: string): string => `'${text.replace(/[\\']/g, '\\$&')}'`;
 const phpNamespace = (parts: string[]): string => parts.map(pascal).filter(Boolean).join('\\');
 
 function phpTest(targetFile: string, gaps: TestGap[], framework: TestFramework): { filePath: string; content: string } {
@@ -133,8 +135,8 @@ function phpTest(targetFile: string, gaps: TestGap[], framework: TestFramework):
   const folders = path.posix.dirname(targetFile).split('/').filter((d) => !/^(?:src|app|\.)$/.test(d));
   const filePath = path.posix.join('tests/Unit', ...folders, `${name}Test.php`);
   const cases = [...new Set(gaps.flatMap((g) => g.recommendedTests))];
-  if (framework === 'pest') return { filePath, content: `<?php\n\n${cases.map((t) => `test('${t.replace(/'/g, "\\'")}')->todo();`).join('\n')}\n` };
-  const methods = cases.map((t) => `    public function test_${snake(t)}(): void\n    {\n        $this->markTestIncomplete('TODO: ${t.replace(/'/g, "\\'")}');\n    }`);
+  if (framework === 'pest') return { filePath, content: `<?php\n\n${cases.map((t) => `test(${phpString(t)})->todo();`).join('\n')}\n` };
+  const methods = cases.map((t) => `    public function test_${snake(t)}(): void\n    {\n        $this->markTestIncomplete(${phpString(`TODO: ${t}`)});\n    }`);
   return { filePath, content: `<?php\n\nnamespace ${phpNamespace(['Tests', 'Unit', ...folders])};\n\nuse PHPUnit\\Framework\\TestCase;\n\nclass ${name}Test extends TestCase\n{\n${methods.join('\n\n')}\n}\n` };
 }
 

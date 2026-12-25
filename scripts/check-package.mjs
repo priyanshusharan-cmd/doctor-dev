@@ -10,6 +10,9 @@ const root = path.resolve(import.meta.dirname, '..');
 const dir = mkdtempSync(path.join(tmpdir(), 'dd-package-'));
 const npm = (args, cwd) => execFileSync('npm', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 
+// The demo's problems are not this build's problems: no annotations or job summary for them
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GITHUB_')));
+
 try {
   npm(['pack', '--silent', '--pack-destination', dir], path.join(root, 'backend'));
   const archive = readdirSync(dir).find((f) => f.endsWith('.tgz'));
@@ -21,7 +24,7 @@ try {
   npm(['install', '--silent', '--no-audit', '--no-fund', '--ignore-scripts', path.join(dir, archive)], dir);
   const bin = path.join(dir, 'node_modules', '.bin', 'doctor-dev');
   const version = execFileSync(bin, ['--version'], { encoding: 'utf8' }).trim();
-  const scan = JSON.parse(execFileSync(bin, [path.join(root, 'demo-repository'), '--format', 'json', '--quiet'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+  const scan = JSON.parse(execFileSync(bin, [path.join(root, 'demo-repository'), '--format', 'json', '--quiet'], { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 }));
   if (scan.healthScore?.grade !== 'F') throw new Error(`The demo repository should score F, got ${scan.healthScore?.grade}`);
   process.stdout.write(`Package works: ${archive}, ${files.length} files, ${version}, demo grade ${scan.healthScore.grade}\n`);
 } finally {
